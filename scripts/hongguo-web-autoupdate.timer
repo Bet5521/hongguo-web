@@ -1,0 +1,11 @@
+[Unit]
+Description=Run hongguo-web auto update every 4 hours
+
+[Timer]
+OnCalendar=*-*-* 00,04,08,12,16,20:00:00 Asia/Shanghai
+Persistent=true
+RandomizedDelaySec=5min
+Unit=hongguo-web-autoupdate.service
+
+[Install]
+WantedBy=timers.target

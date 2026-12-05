@@ -16,9 +16,13 @@
 
 ## 一、下载发行包
 
-启动前先去 **[Releases 页](https://github.com/sunnysky123/hongguo-web/releases)**
+启动前先去 **[上游 Releases 页](https://github.com/sunnysky123/hongguo-web/releases)**
 下载与自己系统匹配的那个压缩包，解压就能跑。
 **不需要克隆仓库，也不需要预装 Node** —— 每个包都自带对应平台的 Node 运行时。
+
+> 本仓库 `Bet5521/hongguo-web` 是基于上游的 fork，重点增加了
+> **Windows 启动器 / 托盘**、**Windows 增量更新引擎**和 **Linux 自动更新脚本**；
+> 发行包仍以上游 Releases 为准，源码版本为本仓库的 `1.4.1`。
 
 ### 挑哪个包
 
@@ -85,7 +89,7 @@ ls
 一般用户用不到。要改代码或自定义构建，才需要克隆仓库：
 
 ```bash
-git clone https://github.com/sunnysky123/hongguo-web.git
+git clone https://github.com/Bet5521/hongguo-web.git
 cd hongguo-web
 ```
 
@@ -100,12 +104,17 @@ cd hongguo-web
 
 | 平台 | 启动 | 停止 |
 |---|---|---|
-| Windows | 双击 `scripts\start.bat` | 双击 `scripts\stop.bat` |
+| **Windows（推荐）** | 双击桌面快捷方式「红果网页版」，或运行 `scripts\launcher.ps1` | 托盘菜单 →「退出应用」 |
+| Windows（原始方式） | 双击 `scripts\start.bat` | 双击 `scripts\stop.bat` |
 | Linux / macOS | `bash scripts/start.sh` | `bash scripts/stop.sh` |
 
 `start` 脚本会检查 Node 运行时是否就绪，直接拉起服务，
 并**自动打开浏览器**访问 **<http://127.0.0.1:8000/>**。
 `stop` 脚本按进程类型 + 入口脚本路径双重匹配，不会误杀其他 Node 进程。
+
+Windows 启动器额外提供“先更新、再启动、进托盘”的完整体验，详见
+「十、本次改动：自动更新与 Windows 启动器」。`scripts\open.bat` 是它的
+命令行等价入口（更新检查 + 启动），但不会提供托盘。
 
 端口、监听地址等配置都集中在「六、配置项」一节，改完保存即生效。
 
@@ -540,7 +549,7 @@ start.bat > run.log 2>&1
 node server/src/main.js --selftest
 ```
 
-覆盖 24 组共 **251 项**断言：
+覆盖 24 组共 **244 项**断言：
 
 | 组 | 内容 |
 |---|---|
@@ -573,7 +582,7 @@ node server/src/main.js --selftest
 预期结尾输出：
 
 ```
-  结果：251/251 全部通过
+  结果：244/244 全部通过
 ```
 
 > 上表按 `section()` 的执行顺序排列；标 `—` 的一行是 `util/season` 段，
@@ -591,7 +600,13 @@ hongguo-web/
 ├── README.md                  ← 本文件：快速上手 + 完整说明
 ├── package.json               Node 项目描述（npm start / npm run selftest）
 ├── scripts/
-│   ├── start.bat / start.sh   一键启动
+│   ├── launcher.ps1           Windows 启动器：更新 → 启动 → 托盘（推荐入口）
+│   ├── hongguo-update.ps1     Windows 增量更新引擎（先下载、后停服、秒切换、失败回滚）
+│   ├── hongguo-update.bat     更新引擎的双击入口
+│   ├── open.bat               命令行入口：更新检查 + 启动，无托盘
+│   ├── hongguo-web-autoupdate.sh   Linux 自动更新脚本（systemd timer 调用）
+│   ├── hongguo-web*.service/.timer/.conf  Linux systemd 单元与配置模板
+│   ├── start.bat / start.sh   一键启动（原始方式）
 │   ├── stop.bat / stop.sh     停止服务
 │   └── pack.sh                打包 7 个平台发行版（内置 Node 运行时）
 ├── server/
@@ -629,12 +644,15 @@ hongguo-web/
 │   ├── config/config.json     启动配置（端口、监听、调优参数、上游接口参数 upstream 段）
 │   ├── config/apikeys.json    链路密钥、管理口令与 device_id（首次启动自动生成，不入库）
 │   └── stream-cache/          解密成品缓存（运行时生成，不入库）
+├── backup/                    更新备份与暂存区（运行时生成，不入库）
 ├── download/                  剧集下载目录（运行时生成，不入库）
+├── logs/                      启动器日志（launcher.log，运行时生成，不入库）
 ├── node/                      Node 运行时（仅发行包内有；仓库不含）
 └── web/                       前端静态资源（可直接浏览器打开）
     ├── index.html
     ├── styles.css
-    └── app.js
+    ├── app.js
+    └── hongguo.ico            桌面快捷方式 / 托盘图标
 ```
 
 ---
@@ -994,7 +1012,149 @@ A：不用填。收到 401 时前端会自动换新密钥并重新加载，卡�
 
 ---
 
-## 致谢
+## 十、本次改动：自动更新与 Windows 启动器
+
+> 版本 `1.4.1`（基于上游 `1.4.0`）。后端 / 前端业务代码保持不变，
+> 改动集中在**启动体验、更新机制、部署自动化与文档**。
+
+### 10.1 改动清单
+
+| 类别 | 新增 / 修改 | 作用 |
+|---|---|---|
+| Windows 启动器 | `scripts/launcher.ps1`、`web/hongguo.ico` | 更新检查 → 启动服务 → 日志窗口自动收进托盘；托盘可唤回日志、检查更新、退出 |
+| Windows 更新 | `scripts/hongguo-update.ps1`、`scripts/hongguo-update.bat`、`scripts/open.bat` | 增量更新引擎与命令行入口；“先下载、后停服、秒切换、失败回滚” |
+| Linux 自动更新 | `scripts/hongguo-web-autoupdate.sh` + 三个 systemd 单元 + 配置模板 | 每 4 小时检查 GitHub 新版本，自检通过后停服切换，失败自动回滚 |
+| 文档 / 版本 | `README.md`、`package.json`、`.gitattributes`、`.gitignore` | 说明新机制，版本升到 `1.4.1`，明确脚本换行与备份目录不入库 |
+
+### 10.2 Windows 启动器（桌面快捷方式「红果网页版」）
+
+快捷方式建议配置（安装目录按实际情况替换）：
+
+| 项 | 值 |
+|---|---|
+| 目标 | `powershell.exe` |
+| 参数 | `-NoProfile -WindowStyle Hidden -Sta -ExecutionPolicy Bypass -File "D:\Program Files\hongguo-web\scripts\launcher.ps1"` |
+| 图标 | `D:\Program Files\hongguo-web\web\hongguo.ico` |
+
+启动流程：
+
+1. 打开自建的 WinForms 日志窗口（标题「红果网页版 - 启动日志」），
+   该窗口 `ShowInTaskbar = $false`，不会在任务栏留下命令行图标；
+2. 调用 `hongguo-update.ps1 -NoStart -BestEffort` 完成更新检查；
+3. 清理遗留实例，启动 Node 服务，实时捕获 stdout / stderr 到窗口和
+   `logs\launcher.log`（显式 UTF-8，解决中文乱码）；
+4. 轮询服务端口就绪后自动隐藏日志窗口，常驻系统托盘；
+5. 托盘菜单：**打开命令行查看日志** / **检查更新** / **退出应用**，
+   双击托盘图标等同于打开日志。
+
+已处理的细节：
+
+- Windows Terminal 接管 `-WindowStyle Hidden` 时，启动器会枚举并隐藏
+  标题含「红果网页版」的 `CASCADIA_HOSTING_WINDOW_CLASS` /
+  `ConsoleWindowClass` 宿主窗口，90 秒内持续兜底，任务栏不再残留；
+- 点击日志窗口的 `X` 只隐藏窗口，不退出应用；
+- 服务意外退出时不再把窗口弹回任务栏，改为托盘气泡提示并写日志；
+- 更新检查失败（网络不可达等）只记录警告，不阻塞启动。
+
+自检：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\launcher.ps1 -SelfTest
+```
+
+### 10.3 Windows 增量更新引擎
+
+`scripts\hongguo-update.ps1` 默认从本仓库 `Bet5521/hongguo-web` 的 tag
+比较版本；也可通过 `-Repo owner/repo` 指定其他源。
+
+```powershell
+:: 只看差异，不改文件
+powershell -ExecutionPolicy Bypass -File scripts\hongguo-update.ps1 -Check
+
+:: 更新到指定版本
+powershell -ExecutionPolicy Bypass -File scripts\hongguo-update.ps1 -To 1.4.1
+
+:: 连本地配置一起覆盖（默认保护 server/config/config.json）
+powershell -ExecutionPolicy Bypass -File scripts\hongguo-update.ps1 -Force
+
+:: 启动器内部用法：只更新文件，不负责拉起；网络异常不阻断启动
+powershell -ExecutionPolicy Bypass -File scripts\hongguo-update.ps1 -NoStart -BestEffort
+```
+
+| 参数 | 说明 |
+|---|---|
+| `-Check` | 仅列出版本差异，不下载、不改动 |
+| `-To x.y.z` | 更新到指定版本（默认取最新 tag） |
+| `-Force` | 允许覆盖本地 `server/config/config.json` |
+| `-NoRestart` | 不停止当前服务 |
+| `-NoStart` | 更新文件后不拉起服务（交给调用方） |
+| `-BestEffort` | 网络 / 检查失败时警告并以 0 退出 |
+| `-Root` | 显式指定安装目录（默认取脚本上一级） |
+
+机制：
+
+1. 用 GitHub compare API 只列出两版本之间实际变化的文件；
+2. **服务保持运行**，先把所有新文件下载到 `backup\update-<时间>\staging`；
+3. 任一文件下载失败则整体放弃，线上文件与当前服务都不受影响；
+4. 备份原文件后调用 `node server/src/main.js --stop`，停服窗口只剩本地文件搬运；
+5. 从 staging 本地切换；失败即按备份回滚；
+6. 独立窗口拉起服务并探测端口就绪，不阻塞更新脚本。
+
+跳过项：`node\`、`screenshot\`、`scripts\pack.sh`、`dist\`、
+`.pack-cache\`、`server\config\apikeys.json`；默认保护
+`server\config\config.json`。
+
+### 10.4 Linux / ARM 设备自动更新
+
+适用于以 systemd 运行的设备（例如玩客云 / ARM 小主机）。文件：
+
+| 文件 | 安装位置 | 作用 |
+|---|---|---|
+| `scripts/hongguo-web-autoupdate.sh` | `/usr/local/sbin/hongguo-web-autoupdate.sh` | 更新主脚本 |
+| `scripts/hongguo-web-autoupdate.conf` | `/etc/hongguo-web-autoupdate.conf` | 仓库源、目录、健康检查等参数 |
+| `scripts/hongguo-web.service` | `/etc/systemd/system/hongguo-web.service` | 应用服务单元 |
+| `scripts/hongguo-web-autoupdate.service` | `/etc/systemd/system/hongguo-web-autoupdate.service` | 一次性更新单元 |
+| `scripts/hongguo-web-autoupdate.timer` | `/etc/systemd/system/hongguo-web-autoupdate.timer` | 定时器 |
+
+安装（先按设备实际路径改 conf / service 里的 `INSTALL_DIR`、`NODE_BIN`）：
+
+```bash
+sudo install -m 0755 scripts/hongguo-web-autoupdate.sh /usr/local/sbin/hongguo-web-autoupdate.sh
+sudo install -m 0644 scripts/hongguo-web-autoupdate.conf /etc/hongguo-web-autoupdate.conf
+sudo install -m 0644 scripts/hongguo-web.service /etc/systemd/system/hongguo-web.service
+sudo install -m 0644 scripts/hongguo-web-autoupdate.service /etc/systemd/system/hongguo-web-autoupdate.service
+sudo install -m 0644 scripts/hongguo-web-autoupdate.timer /etc/systemd/system/hongguo-web-autoupdate.timer
+sudo systemctl daemon-reload
+sudo systemctl enable --now hongguo-web.service hongguo-web-autoupdate.timer
+```
+
+日常检查：
+
+```bash
+sudo /usr/local/sbin/hongguo-web-autoupdate.sh --check-only   # 只检查，不动文件
+sudo journalctl -u hongguo-web-autoupdate.service -f          # 看更新日志
+sudo systemctl list-timers hongguo-web-autoupdate.timer       # 看下次触发时间
+```
+
+行为：
+
+- 默认源 `REPO=Bet5521/hongguo-web`，取最新 tag（先 `releases/latest`，
+  回退 `tags`）；本地版本来自 `package.json`，无新版本直接退出；
+- `OnCalendar=*-*-* 00,04,08,12,16,20:00:00 Asia/Shanghai`，
+  `RandomizedDelaySec=5min` 避免整点扎堆，`Persistent=true` 错过也会补跑；
+- 下载 tarball → staging → 跑 `--selftest` → 备份当前代码 → 本地切换 →
+  `systemctl restart` → 轮询 `HEALTH_URL`；任一步失败自动回滚并重启旧版本；
+- **保留设备本地状态**：`server/config/`（含 `config.json`、`apikeys.json`、
+  device_id）、`server/stream-cache/`、`download/`、`logs/`、`node/` 都不覆盖；
+- 备份落在 `/opt/hongguo-web/backup/update-<时间>`，默认保留最近 5 份；
+- 依赖 `curl`、`jq`、`tar`、`flock`、`systemctl`；日志走 journald，
+  用 `flock` 防止 Timer 与手动执行并发。
+
+### 10.5 升级源与版本
+
+- 本仓库 tag：`v1.4.0`（对齐上游发行版）、`v1.4.1`（本次启动器 / 自动更新改动）；
+- Windows 更新脚本用 `-Repo` 覆盖源，Linux 用 conf 里的 `REPO` 覆盖；
+- 自检基准：`node server/src/main.js --selftest` → **244/244 全部通过**。
 
 本项目的逆向分析思路与部分实现，参考自以下开源项目：
 

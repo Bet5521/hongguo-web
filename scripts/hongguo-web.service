@@ -1,0 +1,18 @@
+[Unit]
+Description=hongguo-web (Node.js)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/hongguo-web
+Environment=NODE_HOME=/opt/node
+Environment=NODE_ENV=production
+Environment=TZ=Asia/Shanghai
+ExecStart=/opt/node/bin/node server/src/main.js
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

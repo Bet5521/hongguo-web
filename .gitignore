@@ -174,3 +174,6 @@ vite.config.ts.timestamp-*
 
 # 剧集下载产物（download/<剧名>/第N集.mp4），运行时生成
 /download/
+
+# 本地更新备份（Windows 与 Linux 自动更新都会写入）
+/backup/

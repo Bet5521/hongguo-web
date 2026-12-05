@@ -1,0 +1,10 @@
+[Unit]
+Description=hongguo-web auto update from GitHub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Environment=HG_AUTOUPDATE_CONFIG=/etc/hongguo-web-autoupdate.conf
+ExecStart=/usr/local/sbin/hongguo-web-autoupdate.sh
