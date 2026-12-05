@@ -21,8 +21,11 @@
 **不需要克隆仓库，也不需要预装 Node** —— 每个包都自带对应平台的 Node 运行时。
 
 > 本仓库 `Bet5521/hongguo-web` 是基于上游的 fork，重点增加了
-> **Windows 启动器 / 托盘**、**Windows 增量更新引擎**和 **Linux 自动更新脚本**；
-> 发行包仍以上游 Releases 为准，源码版本为本仓库的 `1.4.1`。
+> **Windows 启动器 / 托盘**、**Windows 增量更新引擎**和 **Linux 自动更新脚本**。
+> **自动更新默认追踪上游仓库 `sunnysky123/hongguo-web`**，业务代码跟随上游发版；
+> 本 fork 的启动器 / 更新器 / 图标等专属文件受保护，不会被上游更新覆盖。
+> `package.json` 的 `version` 保持与上游基线一致（`1.4.0`），
+> fork 自身改动版本记在 `forkVersion`（`1.4.2`）。详见「10.5 / 10.6」。
 
 ### 挑哪个包
 
@@ -1014,8 +1017,9 @@ A：不用填。收到 401 时前端会自动换新密钥并重新加载，卡�
 
 ## 十、本次改动：自动更新与 Windows 启动器
 
-> 版本 `1.4.1`（基于上游 `1.4.0`）。后端 / 前端业务代码保持不变，
-> 改动集中在**启动体验、更新机制、部署自动化与文档**。
+> fork 版本 `1.4.2`（上游基线 `1.4.0`）。后端 / 前端业务代码保持不变，
+> 改动集中在**启动体验、更新机制、部署自动化与文档**；
+> 自动更新以**上游仓库**为源，fork 专属文件受保护。
 
 ### 10.1 改动清单
 
@@ -1024,7 +1028,7 @@ A：不用填。收到 401 时前端会自动换新密钥并重新加载，卡�
 | Windows 启动器 | `scripts/launcher.ps1`、`web/hongguo.ico` | 更新检查 → 启动服务 → 日志窗口自动收进托盘；托盘可唤回日志、检查更新、退出 |
 | Windows 更新 | `scripts/hongguo-update.ps1`、`scripts/hongguo-update.bat`、`scripts/open.bat` | 增量更新引擎与命令行入口；“先下载、后停服、秒切换、失败回滚” |
 | Linux 自动更新 | `scripts/hongguo-web-autoupdate.sh` + 三个 systemd 单元 + 配置模板 | 每 4 小时检查 GitHub 新版本，自检通过后停服切换，失败自动回滚 |
-| 文档 / 版本 | `README.md`、`package.json`、`.gitattributes`、`.gitignore` | 说明新机制，版本升到 `1.4.1`，明确脚本换行与备份目录不入库 |
+| 文档 / 版本 | `README.md`、`package.json`、`.gitattributes`、`.gitignore` | 说明新机制与上游追踪；`version=1.4.0`（上游基线）、`forkVersion=1.4.2`；明确换行与备份目录不入库 |
 
 ### 10.2 Windows 启动器（桌面快捷方式「红果网页版」）
 
@@ -1064,8 +1068,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\launcher.ps1 -SelfTe
 
 ### 10.3 Windows 增量更新引擎
 
-`scripts\hongguo-update.ps1` 默认从本仓库 `Bet5521/hongguo-web` 的 tag
-比较版本；也可通过 `-Repo owner/repo` 指定其他源。
+`scripts\hongguo-update.ps1` **默认追踪上游仓库 `sunnysky123/hongguo-web`**
+的 tag 与本地 `package.json` 的 `version` 比较；本 fork 的启动器 / 更新器文件
+不会被上游覆盖。可通过 `-Repo owner/repo` 指定其他源，切换前见「10.6」。
 
 ```powershell
 :: 只看差异，不改文件
@@ -1102,7 +1107,11 @@ powershell -ExecutionPolicy Bypass -File scripts\hongguo-update.ps1 -NoStart -Be
 
 跳过项：`node\`、`screenshot\`、`scripts\pack.sh`、`dist\`、
 `.pack-cache\`、`server\config\apikeys.json`；默认保护
-`server\config\config.json`。
+`server\config\config.json`。此外，**本 fork 专属文件一律跳过上游更新**：
+`.gitattributes`、`.gitignore`、`scripts\launcher.ps1`、
+`scripts\hongguo-update.ps1/.bat`、`scripts\open.bat`、
+`scripts\hongguo-web-autoupdate.*`、`scripts\hongguo-web.service`、
+`web\hongguo.ico`。
 
 ### 10.4 Linux / ARM 设备自动更新
 
@@ -1138,23 +1147,116 @@ sudo systemctl list-timers hongguo-web-autoupdate.timer       # 看下次触发�
 
 行为：
 
-- 默认源 `REPO=Bet5521/hongguo-web`，取最新 tag（先 `releases/latest`，
-  回退 `tags`）；本地版本来自 `package.json`，无新版本直接退出；
+- **默认源 `REPO=sunnysky123/hongguo-web`**（上游），取最新 tag
+  （先 `releases/latest`，回退 `tags`）；本地版本来自 `package.json` 的
+  `version`，无新版本直接退出；修改 `REPO` 前先按「10.6」做可行性检查；
 - `OnCalendar=*-*-* 00,04,08,12,16,20:00:00 Asia/Shanghai`，
   `RandomizedDelaySec=5min` 避免整点扎堆，`Persistent=true` 错过也会补跑；
 - 下载 tarball → staging → 跑 `--selftest` → 备份当前代码 → 本地切换 →
   `systemctl restart` → 轮询 `HEALTH_URL`；任一步失败自动回滚并重启旧版本；
 - **保留设备本地状态**：`server/config/`（含 `config.json`、`apikeys.json`、
   device_id）、`server/stream-cache/`、`download/`、`logs/`、`node/` 都不覆盖；
+- **保留 fork 专属文件**：`.gitattributes`、`.gitignore`、`scripts/launcher.ps1`、
+  `scripts/hongguo-update.*`、`scripts/open.bat`、`scripts/hongguo-web-autoupdate.*`、
+  `scripts/hongguo-web.service`、`web/hongguo.ico` 每次切换后都会从备份恢复，
+  上游同名文件也不会覆盖本 fork 的启动器与更新器；
 - 备份落在 `/opt/hongguo-web/backup/update-<时间>`，默认保留最近 5 份；
 - 依赖 `curl`、`jq`、`tar`、`flock`、`systemctl`；日志走 journald，
   用 `flock` 防止 Timer 与手动执行并发。
 
-### 10.5 升级源与版本
+### 10.5 升级源与版本（默认追踪上游）
 
-- 本仓库 tag：`v1.4.0`（对齐上游发行版）、`v1.4.1`（本次启动器 / 自动更新改动）；
-- Windows 更新脚本用 `-Repo` 覆盖源，Linux 用 conf 里的 `REPO` 覆盖；
+- **默认上游**：`sunnysky123/hongguo-web`，业务代码跟随上游 tag 更新；
+- **版本解耦**：`package.json` 的 `version` 保持上游基线 **`1.4.0`**，专供自动更新
+  比较；`forkVersion` = **`1.4.2`** 只记录本 fork 的启动器 / 自动更新改动，
+  **不参与版本比较**。这样上游将来发 `v1.4.1` 时仍能被识别，不会和 fork 版本号撞车；
+- **当前状态**：上游最新 tag 为 `v1.4.0`（2026-12-05 核对），与本地 `version`
+  相同，自动更新暂时不会替换业务文件；上游发布更高 tag 后会自动拉取；
+- **本仓库 tag**：`v1.4.0`（基线）、`v1.4.1`（启动器 / 更新器）、`v1.4.2`
+  （切换为上游追踪 + fork 保护）。这些 tag 仅用于本 fork 留痕，自动更新不读取；
+- Windows 用 `-Repo owner/repo` 覆盖源；Linux 在
+  `/etc/hongguo-web-autoupdate.conf` 里改 `REPO`。切换前必须做「10.6」检查；
 - 自检基准：`node server/src/main.js --selftest` → **244/244 全部通过**。
+
+### 10.6 如何更改上游仓库（先做可行性检查）
+
+**改哪里**
+
+```powershell
+:: Windows：临时换源，先只看差异
+powershell -ExecutionPolicy Bypass -File scripts\hongguo-update.ps1 -Repo owner/repo -Check
+```
+
+永久改默认：编辑 `scripts\hongguo-update.ps1` 的 `$Repo` 参数默认值。
+
+```bash
+# Linux：改配置后先只检查
+sudo vi /etc/hongguo-web-autoupdate.conf   # REPO="owner/repo"
+sudo /usr/local/sbin/hongguo-web-autoupdate.sh --check-only
+```
+
+**可行性检查清单（任一项不通过就不要切换）**
+
+1. 仓库公开可达，默认分支为 `main`：
+
+```bash
+git ls-remote --tags git@github.com:<owner>/<repo>.git
+curl -fsS https://api.github.com/repos/<owner>/<repo> \
+  | jq -r '.full_name + " " + .default_branch + " private=" + (.private|tostring)'
+```
+
+2. 有可用 tag，且最大版本**高于**本地 `package.json` 的 `version`：
+
+```bash
+curl -fsS 'https://api.github.com/repos/<owner>/<repo>/tags?per_page=100' \
+  | jq -r '.[].name' | sort -V | tail -n 5
+```
+
+3. compare API 可用（Windows 增量更新强依赖）：
+
+```bash
+curl -fsS 'https://api.github.com/repos/<owner>/<repo>/compare/v<本地版本>...v<目标版本>' \
+  | jq '{status, files: (.files|length)}'
+```
+
+4. 单文件下载通道可用（API base64 优先，raw 回退）：
+
+```bash
+curl -fsS 'https://api.github.com/repos/<owner>/<repo>/contents/package.json?ref=v<目标版本>' \
+  | jq -r '.encoding + " " + (.size|tostring)'
+```
+
+5. tarball 可下载，且目录布局兼容（必须能跑自检）：
+
+```bash
+curl -fsSI -o /dev/null -w '%{http_code}\n' \
+  https://codeload.github.com/<owner>/<repo>/tar.gz/refs/tags/v<目标版本>
+curl -fsSL https://codeload.github.com/<owner>/<repo>/tar.gz/refs/tags/v<目标版本> \
+  | tar -xzO --wildcards '*/server/src/main.js' | head -n 1
+```
+
+6. 试运行 `-Check` / `--check-only`，确认变更列表里**没有** fork 专属文件；
+   再执行完整更新，暂存区自检必须 244/244，健康检查必须通过。
+
+常见否决项：仓库私有或触发 API 限流、没有 tag 或版本更低、compare 返回 404、
+raw 不可达、源码里没有 `server/src/main.js`、`package.json` 的 `version`
+不是可比较的数字、目标版本低于本地（脚本会拒绝降级）。
+
+**本次对上游 `sunnysky123/hongguo-web` 的实测（2026-12-05）**
+
+| 检查项 | 结果 |
+|---|---|
+| 仓库可达 | 通过；public、未归档、默认分支 `main` |
+| tags | 通过；最新 `v1.4.0`，本地 `version` 也是 `1.4.0`，当前无新版本 |
+| compare `v1.3.5...v1.4.0` | 通过；`status=ahead`，5 个变更文件 |
+| `contents/package.json@v1.4.0` | 通过；`encoding=base64`，452 B，版本 `1.4.0` |
+| codeload tarball | 通过；HTTP 200 |
+| raw `server/src/main.js@v1.4.0` | 通过；内容可读 |
+| 结论 | **可安全追踪上游**；等上游发布高于 `1.4.0` 的 tag 后自动拉取 |
+
+---
+
+## 致谢
 
 本项目的逆向分析思路与部分实现，参考自以下开源项目：
 

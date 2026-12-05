@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # hongguo-web 自动更新（Linux / systemd 设备）
 #
+# 默认追踪上游仓库 sunnysky123/hongguo-web；本 fork 专属文件受保护，不会被覆盖。
 # 设计目标：把"停服时间"压到最短。
 #   1. 先查询 GitHub 最新 tag，和本机 package.json 版本比较；
 #   2. 服务保持运行，先把源码 tarball 下载到 staging 目录；
@@ -23,7 +24,7 @@ if [[ -f "$CONFIG_FILE" ]]; then
     source "$CONFIG_FILE"
 fi
 
-REPO="${REPO:-Bet5521/hongguo-web}"
+REPO="${REPO:-sunnysky123/hongguo-web}"
 INSTALL_DIR="${INSTALL_DIR:-/opt/hongguo-web}"
 NODE_BIN="${NODE_BIN:-/opt/node/bin/node}"
 SERVICE="${SERVICE:-hongguo-web.service}"
@@ -34,6 +35,22 @@ HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8000/}"
 HEALTH_RETRIES="${HEALTH_RETRIES:-20}"
 HEALTH_INTERVAL="${HEALTH_INTERVAL:-2}"
 LOCK_FILE="${LOCK_FILE:-/run/hongguo-web-autoupdate.lock}"
+
+# 本 fork 专属文件：上游更新时一律保留本地版本
+FORK_FILES=(
+    ".gitattributes"
+    ".gitignore"
+    "scripts/launcher.ps1"
+    "scripts/hongguo-update.ps1"
+    "scripts/hongguo-update.bat"
+    "scripts/open.bat"
+    "scripts/hongguo-web-autoupdate.sh"
+    "scripts/hongguo-web-autoupdate.conf"
+    "scripts/hongguo-web.service"
+    "scripts/hongguo-web-autoupdate.service"
+    "scripts/hongguo-web-autoupdate.timer"
+    "web/hongguo.ico"
+)
 
 CHECK_ONLY=0
 FORCE=0
@@ -137,6 +154,13 @@ cp -a "$INSTALL_DIR/server" "$INSTALL_DIR/web" "$INSTALL_DIR/scripts" \
 [[ -f "$INSTALL_DIR/README.md" ]] && cp -a "$INSTALL_DIR/README.md" "$backup_dir/current/"
 # 密钥、device_id、管理口令、本地端口/监听配置都属于设备本地状态，单独留存
 cp -a "$INSTALL_DIR/server/config/." "$backup_dir/current/local-config/" 2>/dev/null || true
+# fork 专属文件显式备份（.gitattributes / .gitignore 不在 server|web|scripts 三目录内）
+for rel in "${FORK_FILES[@]}"; do
+    if [[ -f "$INSTALL_DIR/$rel" ]]; then
+        mkdir -p "$backup_dir/current/$(dirname "$rel")"
+        cp -a "$INSTALL_DIR/$rel" "$backup_dir/current/$rel"
+    fi
+done
 
 rollback() {
     log "更新失败，正在回滚..."
@@ -147,6 +171,12 @@ rollback() {
         cp -a "$backup_dir/current/package.json" "$INSTALL_DIR/package.json"
         [[ -f "$backup_dir/current/README.md" ]] && cp -a "$backup_dir/current/README.md" "$INSTALL_DIR/README.md"
         cp -a "$backup_dir/current/local-config/." "$INSTALL_DIR/server/config/" 2>/dev/null || true
+        for rel in "${FORK_FILES[@]}"; do
+            if [[ -f "$backup_dir/current/$rel" ]]; then
+                mkdir -p "$INSTALL_DIR/$(dirname "$rel")"
+                cp -a "$backup_dir/current/$rel" "$INSTALL_DIR/$rel"
+            fi
+        done
     fi
     systemctl restart "$SERVICE" || true
     log "已回滚并重启旧版本；备份保留在 $backup_dir"
@@ -161,6 +191,13 @@ if ! {
     if [[ -f "$src_dir/README.md" ]]; then cp -a "$src_dir/README.md" "$INSTALL_DIR/README.md"; fi
     # 恢复设备本地配置与密钥（仓库里的 config.json 只是模板）
     cp -a "$backup_dir/current/local-config/." "$INSTALL_DIR/server/config/" 2>/dev/null || true
+    # 恢复 fork 专属文件，确保上游更新不会覆盖 Windows 启动器 / 自动更新器
+    for rel in "${FORK_FILES[@]}"; do
+        if [[ -f "$backup_dir/current/$rel" ]]; then
+            mkdir -p "$INSTALL_DIR/$(dirname "$rel")"
+            cp -a "$backup_dir/current/$rel" "$INSTALL_DIR/$rel"
+        fi
+    done
 }; then
     rollback
     exit 1

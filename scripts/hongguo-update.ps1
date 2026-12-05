@@ -16,12 +16,16 @@
     3. 更新后以独立窗口启动服务，并短暂探测端口就绪，不阻塞本脚本
     4. 切换失败自动从备份回滚，当前运行实例不会被留在半更新状态
 
+  自动更新默认追踪上游仓库 sunnysky123/hongguo-web，本 fork 专属文件
+  （launcher.ps1 / hongguo-update* / hongguo-web-autoupdate* / hongguo.ico 等）
+  永远不会从上游覆盖；本地配置、密钥、node\ 运行时同样不被触碰。
+
   只下载两个版本之间实际变化的文件，node\ 运行时与本地配置不被触碰。
   安装根目录默认取本脚本所在目录的上一级；也可用 -Root 显式指定。
 #>
 param(
     [string]$Root = '',
-    [string]$Repo = 'Bet5521/hongguo-web',
+    [string]$Repo = 'sunnysky123/hongguo-web',
     [string]$To = '',
     [switch]$Check,
     [switch]$Force,
@@ -220,7 +224,16 @@ $skipPatterns = @(
     '^scripts[/\\]pack\.sh',
     '^dist[/\\]',
     '^\.pack-cache[/\\]',
-    '^server[/\\]config[/\\]apikeys\.json$'
+    '^server[/\\]config[/\\]apikeys\.json$',
+    # 本 fork 特有的启动器 / 更新器 / 图标 / 属性文件：上游更新不得覆盖
+    '^\.gitattributes$',
+    '^\.gitignore$',
+    '^scripts[/\\]launcher\.ps1$',
+    '^scripts[/\\]hongguo-update\.(ps1|bat)$',
+    '^scripts[/\\]open\.bat$',
+    '^scripts[/\\]hongguo-web-autoupdate',
+    '^scripts[/\\]hongguo-web\.service$',
+    '^web[/\\]hongguo\.ico$'
 )
 $protected = @('server/config/config.json')
 
