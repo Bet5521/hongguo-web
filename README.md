@@ -25,7 +25,7 @@
 > **自动更新默认追踪上游仓库 `sunnysky123/hongguo-web`**，业务代码跟随上游发版；
 > 本 fork 的启动器 / 更新器 / 图标等专属文件受保护，不会被上游更新覆盖。
 > `package.json` 的 `version` 保持与上游基线一致（`1.4.0`），
-> fork 自身改动版本记在 `forkVersion`（`1.4.2`）。详见「10.5 / 10.6」。
+> fork 自身改动版本记在 `forkVersion`（`1.4.3`）。详见「10.5 / 10.6」。
 
 ### 挑哪个包
 
@@ -207,6 +207,12 @@ node -v          # 需 18+
 | 后端恢复 | 自动拿到密钥 → **卡片自动关闭** → 首页自动继续加载，全程无需操作 |
 
 想让手动保存的密钥不被后台自动获取覆盖，在卡片第二行「或粘贴已有密钥」框里填入后点「保存」即可。
+
+### 播放器全局设置
+
+顶栏「⚙ 播放器设置」提供**全局默认清晰度、播放倍速和外置字幕**，
+设置保存在本机 `localStorage`，对所有剧集生效；完整说明见
+「10.7 播放器全局设置」。
 
 ### 播放历史与收藏
 
@@ -1017,8 +1023,8 @@ A：不用填。收到 401 时前端会自动换新密钥并重新加载，卡�
 
 ## 十、本次改动：自动更新与 Windows 启动器
 
-> fork 版本 `1.4.2`（上游基线 `1.4.0`）。后端 / 前端业务代码保持不变，
-> 改动集中在**启动体验、更新机制、部署自动化与文档**；
+> fork 版本 `1.4.3`（上游基线 `1.4.0`）。后端业务代码保持不变，
+> 改动集中在**启动体验、更新机制、播放器全局设置、部署自动化与文档**；
 > 自动更新以**上游仓库**为源，fork 专属文件受保护。
 
 ### 10.1 改动清单
@@ -1028,7 +1034,8 @@ A：不用填。收到 401 时前端会自动换新密钥并重新加载，卡�
 | Windows 启动器 | `scripts/launcher.ps1`、`web/hongguo.ico` | 更新检查 → 启动服务 → 日志窗口自动收进托盘；托盘可唤回日志、检查更新、退出 |
 | Windows 更新 | `scripts/hongguo-update.ps1`、`scripts/hongguo-update.bat`、`scripts/open.bat` | 增量更新引擎与命令行入口；“先下载、后停服、秒切换、失败回滚” |
 | Linux 自动更新 | `scripts/hongguo-web-autoupdate.sh` + 三个 systemd 单元 + 配置模板 | 每 4 小时检查 GitHub 新版本，自检通过后停服切换，失败自动回滚 |
-| 文档 / 版本 | `README.md`、`package.json`、`.gitattributes`、`.gitignore` | 说明新机制与上游追踪；`version=1.4.0`（上游基线）、`forkVersion=1.4.2`；明确换行与备份目录不入库 |
+| 播放器设置 | `web/index.html`、`web/styles.css`、`web/app.js` | 顶栏「⚙」打开全局设置：默认清晰度、播放倍速、SRT/VTT 外置字幕与字幕外观 |
+| 文档 / 版本 | `README.md`、`package.json`、`.gitattributes`、`.gitignore` | 说明新机制与上游追踪；`version=1.4.0`（上游基线）、`forkVersion=1.4.3`；明确换行与备份目录不入库 |
 
 ### 10.2 Windows 启动器（桌面快捷方式「红果网页版」）
 
@@ -1111,7 +1118,8 @@ powershell -ExecutionPolicy Bypass -File scripts\hongguo-update.ps1 -NoStart -Be
 `.gitattributes`、`.gitignore`、`scripts\launcher.ps1`、
 `scripts\hongguo-update.ps1/.bat`、`scripts\open.bat`、
 `scripts\hongguo-web-autoupdate.*`、`scripts\hongguo-web.service`、
-`web\hongguo.ico`。
+`web\hongguo.ico`，以及播放器设置所在的 `web\index.html`、`web\styles.css`、
+`web\app.js`（这三份文件与上游同名，保护后上游前端改动需按 10.7 手动合并）。
 
 ### 10.4 Linux / ARM 设备自动更新
 
@@ -1158,8 +1166,9 @@ sudo systemctl list-timers hongguo-web-autoupdate.timer       # 看下次触发�
   device_id）、`server/stream-cache/`、`download/`、`logs/`、`node/` 都不覆盖；
 - **保留 fork 专属文件**：`.gitattributes`、`.gitignore`、`scripts/launcher.ps1`、
   `scripts/hongguo-update.*`、`scripts/open.bat`、`scripts/hongguo-web-autoupdate.*`、
-  `scripts/hongguo-web.service`、`web/hongguo.ico` 每次切换后都会从备份恢复，
-  上游同名文件也不会覆盖本 fork 的启动器与更新器；
+  `scripts/hongguo-web.service`、`web/hongguo.ico`，以及 `web/index.html`、
+  `web/styles.css`、`web/app.js`（播放器设置补丁）每次切换后都会从备份恢复；
+  上游同名文件不会覆盖本 fork 的启动器、更新器与播放器设置；
 - 备份落在 `/opt/hongguo-web/backup/update-<时间>`，默认保留最近 5 份；
 - 依赖 `curl`、`jq`、`tar`、`flock`、`systemctl`；日志走 journald，
   用 `flock` 防止 Timer 与手动执行并发。
@@ -1168,12 +1177,14 @@ sudo systemctl list-timers hongguo-web-autoupdate.timer       # 看下次触发�
 
 - **默认上游**：`sunnysky123/hongguo-web`，业务代码跟随上游 tag 更新；
 - **版本解耦**：`package.json` 的 `version` 保持上游基线 **`1.4.0`**，专供自动更新
-  比较；`forkVersion` = **`1.4.2`** 只记录本 fork 的启动器 / 自动更新改动，
-  **不参与版本比较**。这样上游将来发 `v1.4.1` 时仍能被识别，不会和 fork 版本号撞车；
+  比较；`forkVersion` = **`1.4.3`** 只记录本 fork 的启动器 / 自动更新 /
+  播放器设置改动，**不参与版本比较**。这样上游将来发 `v1.4.1` 时仍能被识别，
+  不会和 fork 版本号撞车；
 - **当前状态**：上游最新 tag 为 `v1.4.0`（2026-12-05 核对），与本地 `version`
   相同，自动更新暂时不会替换业务文件；上游发布更高 tag 后会自动拉取；
 - **本仓库 tag**：`v1.4.0`（基线）、`v1.4.1`（启动器 / 更新器）、`v1.4.2`
-  （切换为上游追踪 + fork 保护）。这些 tag 仅用于本 fork 留痕，自动更新不读取；
+  （切换为上游追踪 + fork 保护）、`v1.4.3`（播放器全局设置）。这些 tag 仅用于
+  本 fork 留痕，自动更新不读取；
 - Windows 用 `-Repo owner/repo` 覆盖源；Linux 在
   `/etc/hongguo-web-autoupdate.conf` 里改 `REPO`。切换前必须做「10.6」检查；
 - 自检基准：`node server/src/main.js --selftest` → **244/244 全部通过**。
@@ -1235,7 +1246,8 @@ curl -fsSL https://codeload.github.com/<owner>/<repo>/tar.gz/refs/tags/v<目标�
   | tar -xzO --wildcards '*/server/src/main.js' | head -n 1
 ```
 
-6. 试运行 `-Check` / `--check-only`，确认变更列表里**没有** fork 专属文件；
+6. 试运行 `-Check` / `--check-only`，确认变更列表里**没有** fork 专属文件
+   （含 `web/index.html`、`web/styles.css`、`web/app.js` 三份播放器补丁文件）；
    再执行完整更新，暂存区自检必须 244/244，健康检查必须通过。
 
 常见否决项：仓库私有或触发 API 限流、没有 tag 或版本更低、compare 返回 404、
@@ -1253,6 +1265,62 @@ raw 不可达、源码里没有 `server/src/main.js`、`package.json` 的 `versi
 | codeload tarball | 通过；HTTP 200 |
 | raw `server/src/main.js@v1.4.0` | 通过；内容可读 |
 | 结论 | **可安全追踪上游**；等上游发布高于 `1.4.0` 的 tag 后自动拉取 |
+
+### 10.7 播放器全局设置
+
+入口：顶栏 **⚙ 播放器设置**。所有偏好存在 `localStorage` 的
+`hg_player_pref`，不上传服务端，对全部剧集生效。
+
+| 设置项 | 可选值 | 默认 | 生效时机 |
+|---|---|---|---|
+| 默认清晰度 | 自动（H.264 优先）/ 最高 / 1080p / 720p / 540p / 480p / 360p | 自动 | 下次开播或换集；也可点「用新设置重播本集」 |
+| 播放速度 | 0.5× ~ 3×（0.25× 步进，含 1×） | 1× | 立即；新片源加载后会重新套用 |
+| 启用字幕 | 开 / 关 | 关 | 立即 |
+| 外置字幕文件 | SRT / VTT，单文件 ≤ 1 MB，UTF-8 | 无 | 加载后立即按时间轴显示 |
+| 字幕字号 | 12 ~ 48 px | 24 px | 立即 |
+| 字幕颜色 | 任意颜色 | 白色 | 立即 |
+| 背景透明度 | 0% ~ 90% | 45% | 立即 |
+| 底边距 | 4% ~ 40% | 8% | 立即 |
+
+清晰度参数会同时传给 `/stream` 与 `/prewarm`：
+
+- **自动**：不带 `quality` 参数，沿用服务端“H.264 优先、其次清晰度最高”的策略；
+- **最高**：传 `quality=best`；
+- **具体数值**：传 `quality=1080p` 等，服务端按短边 ≥ 该值选流。
+  本集若没有满足条件的片源会播放失败，改回自动即可恢复。
+
+字幕说明：
+
+- 上游片源目前**没有独立字幕轨**，这里加载的是**本地外置字幕文件**，
+  按 `currentTime` 渲染成画面上的文本覆盖层，不是开启片源内嵌字幕；
+- 支持 SRT / VTT 的时间轴（含 `00:00:01,000 --> ...` 与 `00:00:01.000 --> ...`），
+  仅渲染文字，剥离 `<i>` / `<c>` 等标签；图片字幕、ASS 特效不支持；
+- 字幕原文只存在本机 `localStorage`；文件过大（>1 MB）会被拒绝，
+  避免把浏览器存储写满；非 UTF-8 编码（如 GBK）可能乱码，请先转码。
+
+弹层底部两个按钮：
+
+- **恢复默认**：清掉偏好并回到上表默认值；
+- **用新设置重播本集**：仅当播放器已打开时显示，按新的清晰度重新请求当前集。
+
+**与上游更新的关系（重要）**：设置功能直接改在三份上游前端文件
+`web/index.html`、`web/styles.css`、`web/app.js` 中。为保证不被上游发版覆盖，
+这三份文件已加入 fork 保护清单（见 10.3 / 10.4）。代价是：**上游后续对前端的
+改动不会自动同步到这三份文件**；后端 `server/` 仍自动跟随上游。上游若发布
+前端修复，需要手动合并：
+
+```bash
+# 首次添加上游 remote
+git remote add upstream https://github.com/sunnysky123/hongguo-web.git
+git fetch upstream --tags
+
+# 查看上游在这三份文件上的改动
+git diff HEAD upstream/main -- web/index.html web/styles.css web/app.js
+
+# 逐项把需要的改动合入本 fork，再提交
+node --check web/app.js
+node server/src/main.js --selftest
+```
 
 ---
 

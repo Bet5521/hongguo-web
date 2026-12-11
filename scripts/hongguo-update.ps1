@@ -233,7 +233,9 @@ $skipPatterns = @(
     '^scripts[/\\]open\.bat$',
     '^scripts[/\\]hongguo-web-autoupdate',
     '^scripts[/\\]hongguo-web\.service$',
-    '^web[/\\]hongguo\.ico$'
+    '^web[/\\]hongguo\.ico$',
+    # 播放器设置直接改在三份上游前端文件里，必须同样保护，否则上游发版会覆盖
+    '^web[/\\](index\.html|styles\.css|app\.js)$'
 )
 $protected = @('server/config/config.json')
 

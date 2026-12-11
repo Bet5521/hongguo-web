@@ -147,6 +147,118 @@
     },
   };
 
+  /* ---------- 播放器全局偏好 ----------
+   * localStorage: hg_player_pref
+   * quality  清晰度偏好：'' / best / 1080p / 720p / 540p / 480p / 360p
+   * speed    默认倍速 0.25 ~ 4
+   * subOn    是否显示外置字幕
+   * subData  SRT / VTT 原文（限制 1 MB，避免撑爆 localStorage）
+   * subName  字幕文件名，仅用于展示
+   * subSize/subColor/subBg/subBottom  字幕外观
+   * 与 LIB 一样做内存降级：隐私模式或存储写满时功能仍可用，只是不跨刷新保存。
+   */
+  const PREF = {
+    KEY: 'hg_player_pref',
+    MAX_SUB_CHARS: 1024 * 1024,
+    DEFAULT: {
+      quality: '', speed: 1,
+      subOn: false, subData: '', subName: '',
+      subSize: 24, subColor: '#ffffff', subBg: 45, subBottom: 8,
+    },
+    _mem: null,
+
+    _normalize(src) {
+      const d = { ...this.DEFAULT };
+      if (!src || typeof src !== 'object') return d;
+      const allowed = ['', 'best', '1080p', '720p', '540p', '480p', '360p'];
+      const q = String(src.quality || '');
+      if (allowed.includes(q)) d.quality = q;
+      const sp = Number(src.speed);
+      if (Number.isFinite(sp) && sp >= 0.25 && sp <= 4) d.speed = Math.round(sp * 100) / 100;
+      d.subOn = src.subOn === true;
+      if (typeof src.subData === 'string' && src.subData.length <= this.MAX_SUB_CHARS) {
+        d.subData = src.subData;
+      }
+      d.subName = typeof src.subName === 'string' ? src.subName.slice(0, 120) : '';
+      const size = Number(src.subSize);
+      if (Number.isFinite(size)) d.subSize = Math.max(12, Math.min(48, Math.round(size)));
+      if (typeof src.subColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(src.subColor)) {
+        d.subColor = src.subColor;
+      }
+      const bg = Number(src.subBg);
+      if (Number.isFinite(bg)) d.subBg = Math.max(0, Math.min(90, Math.round(bg)));
+      const bottom = Number(src.subBottom);
+      if (Number.isFinite(bottom)) d.subBottom = Math.max(4, Math.min(40, Math.round(bottom)));
+      return d;
+    },
+
+    read() {
+      let src = this._mem;
+      if (!src) {
+        let raw = null;
+        try { raw = localStorage.getItem(this.KEY); } catch { /* 存储不可用 */ }
+        if (raw) { try { src = JSON.parse(raw); } catch { /* 坏数据回退默认 */ } }
+      }
+      this._mem = this._normalize(src);
+      return { ...this._mem };
+    },
+
+    write(patch) {
+      const next = this._normalize({ ...this.read(), ...patch });
+      this._mem = next;
+      try {
+        localStorage.setItem(this.KEY, JSON.stringify(next));
+      } catch {
+        toast('偏好保存失败：本机存储可能已满，字幕文件请换小一些');
+      }
+      return { ...next };
+    },
+
+    reset() {
+      this._mem = { ...this.DEFAULT };
+      try { localStorage.removeItem(this.KEY); } catch { /* 存储不可用 */ }
+      return { ...this.DEFAULT };
+    },
+  };
+
+  /** 解析 SRT / VTT 时间轴，返回按开始时间排序的 cue 列表。 */
+  function parseSubtitles(raw) {
+    const lines = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
+    const timeRe = /(\d{1,2}:\d{2}(?::\d{2})?[,.]\d{1,3})\s*-->\s*(\d{1,2}:\d{2}(?::\d{2})?[,.]\d{1,3})/;
+    const cues = [];
+
+    const toSeconds = (s) => {
+      const parts = s.trim().replace(',', '.').split(':').map(Number);
+      if (parts.some((n) => !Number.isFinite(n))) return NaN;
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      return NaN;
+    };
+    const decode = (s) => String(s)
+      .replace(/<[^>]*>/g, '')
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'")
+      .replace(/&amp;/g, '&');
+
+    for (let i = 0; i < lines.length; i++) {
+      const m = timeRe.exec(lines[i]);
+      if (!m) continue;
+      const start = toSeconds(m[1]);
+      const end = toSeconds(m[2]);
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) continue;
+      const text = [];
+      let j = i + 1;
+      for (; j < lines.length; j++) {
+        const line = lines[j].trim();
+        if (!line || timeRe.test(line)) break;
+        text.push(line);
+      }
+      if (text.length) cues.push({ start, end, text: decode(text.join('\n')) });
+      i = j - 1;
+    }
+    return cues.sort((a, b) => a.start - b.start);
+  }
+
   /** 封面 URL 交给后端 /img 代理（处理 HEIC 转换与域名白名单）。 */
   function coverUrl(u) {
     if (!u) return '';
@@ -849,6 +961,60 @@
   // ---------- 播放器 ----------
   const playerEl = $('player');
   const videoEl = $('video');
+  const subtitleEl = $('subtitleOverlay');
+
+  /** 清晰度偏好拼成 /stream 的查询参数；自动模式不带参数，沿用服务端 H.264 优先策略。 */
+  function streamQualityParam() {
+    const q = PREF.read().quality;
+    return (!q || q === 'auto') ? '' : `&quality=${encodeURIComponent(q)}`;
+  }
+
+  // 当前加载的字幕轨与上次命中的 cue 下标；换集 / 换字幕时重置
+  let subtitleCues = [];
+  let activeCue = -1;
+
+  /** 把全局偏好应用到当前 <video>：倍速立即生效，字幕外观同步刷新。 */
+  function applyVideoPrefs() {
+    const p = PREF.read();
+    try { videoEl.playbackRate = p.speed; } catch { /* 某些浏览器在加载前拒绝设置 */ }
+    applySubtitleStyle(p);
+    renderSubtitles();
+  }
+
+  function applySubtitleStyle(p) {
+    if (!subtitleEl) return;
+    subtitleEl.style.fontSize = `${p.subSize}px`;
+    subtitleEl.style.color = p.subColor;
+    subtitleEl.style.background = `rgba(0, 0, 0, ${(p.subBg / 100).toFixed(2)})`;
+    subtitleEl.style.bottom = `${p.subBottom}%`;
+  }
+
+  /** 按 currentTime 找到当前 cue；缓存下标避免每帧从头扫。 */
+  function renderSubtitles() {
+    if (!subtitleEl) return;
+    const p = PREF.read();
+    if (!p.subOn || !subtitleCues.length || playerEl.hidden) {
+      subtitleEl.hidden = true;
+      subtitleEl.textContent = '';
+      return;
+    }
+    const t = Number(videoEl.currentTime) || 0;
+    let i = activeCue;
+    if (i < 0 || i >= subtitleCues.length || t < subtitleCues[i].start || t > subtitleCues[i].end) {
+      i = subtitleCues.findIndex((c) => t >= c.start && t <= c.end);
+      activeCue = i;
+    }
+    if (i < 0) { subtitleEl.hidden = true; subtitleEl.textContent = ''; return; }
+    subtitleEl.textContent = subtitleCues[i].text;
+    subtitleEl.hidden = false;
+  }
+
+  function loadSubtitleData(raw) {
+    subtitleCues = parseSubtitles(raw);
+    activeCue = -1;
+    renderSubtitles();
+    return subtitleCues.length;
+  }
 
   // 当前播放上下文：剧集列表 + 正在播的下标，供自动连播使用
   const ctx = {
@@ -870,6 +1036,7 @@
     const nxt = ctx.episodes[ctx.index + 1];
     if (!nxt || !nxt.vid) return;
     fetch(`${API_BASE}/prewarm?vid=${encodeURIComponent(nxt.vid)}`
+      + streamQualityParam()
       + `${API_KEY ? `&api_key=${encodeURIComponent(API_KEY)}` : ''}`)
       .catch(() => { /* 预热失败无所谓，播放时照常下载 */ });
   }
@@ -1378,8 +1545,11 @@
     $('pStatus').classList.remove('err');
     $('pRetryBtn').hidden = true;
     // <video> 无法带自定义头，密钥走查询参数
-    const url = `${API_BASE}/stream?vid=${encodeURIComponent(vid)}&api_key=${encodeURIComponent(API_KEY)}`;
+    const url = `${API_BASE}/stream?vid=${encodeURIComponent(vid)}`
+      + `&api_key=${encodeURIComponent(API_KEY)}${streamQualityParam()}`;
     videoEl.src = url;
+    activeCue = -1;          // 换集后字幕从头匹配
+    applyVideoPrefs();       // 全局倍速 / 字幕外观立即跟上
     try {
       await videoEl.play();
       // 这里刻意不写集数：集数已由左侧「集数按钮」承载，
@@ -1392,7 +1562,13 @@
 
   videoEl.addEventListener('loadeddata', () => { setTimeout(checkCodec, 400); });
   // 元数据就绪时 videoWidth 可能尚未确定，先挂个延后检查兜底
-  videoEl.addEventListener('loadedmetadata', () => { setTimeout(checkCodec, 1200); });
+  videoEl.addEventListener('loadedmetadata', () => {
+    setTimeout(checkCodec, 1200);
+    applyVideoPrefs();  // 新片源加载后浏览器可能重置 playbackRate
+  });
+  // 外置字幕跟随播放进度；seek 后立即重算，避免拖进度条后字幕卡在旧 cue
+  videoEl.addEventListener('timeupdate', renderSubtitles);
+  videoEl.addEventListener('seeked', renderSubtitles);
   videoEl.addEventListener('error', () => {
     // 已盖上不支持层就别重复处理（<video> 可能连续触发 error）
     if (!$('pUnsupported').hidden) return;
@@ -2199,6 +2375,8 @@
     videoEl.pause();
     videoEl.removeAttribute('src');
     videoEl.load();
+    activeCue = -1;
+    if (subtitleEl) { subtitleEl.hidden = true; subtitleEl.textContent = ''; }
     playerEl.hidden = true;
     hideUnsupported();   // 复位「本集不支持浏览器播放」说明层
     currentVid = '';
@@ -2585,6 +2763,130 @@
       shareGo.textContent = '解析并播放';
     }
   });
+
+  // ---------- 播放器全局设置 ----------
+  const settingsModal = $('settingsModal');
+  const setQuality = $('setQuality');
+  const setSpeed = $('setSpeed');
+  const setSubOn = $('setSubOn');
+  const setSubFile = $('setSubFile');
+  const setSubName = $('setSubName');
+  const setSubSize = $('setSubSize');
+  const setSubColor = $('setSubColor');
+  const setSubBottom = $('setSubBottom');
+  const setSubBg = $('setSubBg');
+
+  function fillSettingsForm() {
+    const p = PREF.read();
+    setQuality.value = p.quality;
+    // 手工改过 localStorage 时可能出现选项外的倍速，动态补一项避免显示空白
+    if (![...setSpeed.options].some((o) => Number(o.value) === p.speed)) {
+      const opt = document.createElement('option');
+      opt.value = String(p.speed);
+      opt.textContent = `${p.speed}×（自定义）`;
+      setSpeed.insertBefore(opt, setSpeed.options[1]);
+    }
+    setSpeed.value = String(p.speed);
+    setSubOn.checked = p.subOn;
+    setSubName.textContent = p.subName || '未加载字幕';
+    setSubSize.value = String(p.subSize);
+    setSubColor.value = p.subColor;
+    setSubBottom.value = String(p.subBottom);
+    setSubBg.value = String(p.subBg);
+    $('setSubBottomVal').textContent = `${p.subBottom}%`;
+    $('setSubBgVal').textContent = `${p.subBg}%`;
+  }
+
+  function saveSettings(patch) {
+    const p = PREF.write(patch);
+    applyVideoPrefs();
+    return p;
+  }
+
+  function openSettings() {
+    fillSettingsForm();
+    $('setReplay').hidden = playerEl.hidden || !currentVid;
+    settingsModal.hidden = false;
+  }
+  function closeSettings() { settingsModal.hidden = true; }
+
+  $('settingsBtn').addEventListener('click', openSettings);
+  $('settingsClose').addEventListener('click', closeSettings);
+  $('setDone').addEventListener('click', closeSettings);
+  settingsModal.addEventListener('click', (e) => {
+    if (e.target === settingsModal) closeSettings();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !settingsModal.hidden) closeSettings();
+  });
+
+  setQuality.addEventListener('change', () => {
+    saveSettings({ quality: setQuality.value });
+    toast(setQuality.value ? '清晰度已保存，下次播放 / 换集生效' : '已恢复自动选流，下次播放 / 换集生效');
+  });
+  setSpeed.addEventListener('change', () => saveSettings({ speed: Number(setSpeed.value) }));
+  setSubOn.addEventListener('change', () => saveSettings({ subOn: setSubOn.checked }));
+  setSubSize.addEventListener('change', () => saveSettings({ subSize: Number(setSubSize.value) }));
+  setSubColor.addEventListener('change', () => saveSettings({ subColor: setSubColor.value }));
+  setSubBottom.addEventListener('input', () => {
+    $('setSubBottomVal').textContent = `${setSubBottom.value}%`;
+    saveSettings({ subBottom: Number(setSubBottom.value) });
+  });
+  setSubBg.addEventListener('input', () => {
+    $('setSubBgVal').textContent = `${setSubBg.value}%`;
+    saveSettings({ subBg: Number(setSubBg.value) });
+  });
+
+  setSubFile.addEventListener('change', () => {
+    const f = setSubFile.files && setSubFile.files[0];
+    if (!f) return;
+    if (f.size > PREF.MAX_SUB_CHARS) {
+      toast('字幕文件过大（上限 1 MB），请精简后再试');
+      setSubFile.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result || '');
+      const count = loadSubtitleData(text);
+      if (!count) {
+        toast('未识别到字幕时间轴，请确认文件是 SRT 或 VTT 格式');
+        return;
+      }
+      saveSettings({ subData: text, subName: f.name, subOn: true });
+      fillSettingsForm();
+      toast(`已加载 ${count} 条字幕`);
+    };
+    reader.onerror = () => toast('字幕文件读取失败');
+    reader.readAsText(f, 'utf-8');
+  });
+
+  $('setSubClear').addEventListener('click', () => {
+    setSubFile.value = '';
+    loadSubtitleData('');
+    saveSettings({ subData: '', subName: '', subOn: false });
+    fillSettingsForm();
+    toast('已清除外置字幕');
+  });
+
+  $('setReset').addEventListener('click', () => {
+    const p = PREF.reset();
+    loadSubtitleData(p.subData);
+    applyVideoPrefs();
+    fillSettingsForm();
+    toast('已恢复默认播放器设置');
+  });
+
+  $('setReplay').addEventListener('click', () => {
+    closeSettings();
+    if (!currentVid) return;
+    if (ctx.episodes.length && ctx.index >= 0) playAt(ctx.index);
+    else play(currentVid);
+  });
+
+  // 页面刚打开就把已保存的字幕和倍速装上（播放器尚未打开时只准备数据）
+  loadSubtitleData(PREF.read().subData);
+  applyVideoPrefs();
 
   // ---------- 启动 ----------
   (async function boot() {

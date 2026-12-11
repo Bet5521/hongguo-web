@@ -171,6 +171,99 @@ body {
   font-weight: 600;
 }
 
+/* ---------- 播放器全局设置弹层 ---------- */
+.set-group {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.set-group:first-of-type { padding-top: 4px; }
+.set-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-dim);
+}
+.set-control,
+.set-file {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 13px;
+  outline: none;
+}
+.set-control:focus,
+.set-file:focus { border-color: var(--brand); }
+.set-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  color: var(--fg);
+  cursor: pointer;
+}
+.set-check input { width: 16px; height: 16px; accent-color: var(--brand); }
+.set-file-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  min-width: 0;
+}
+.set-file-row .muted {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.set-file-row .btn { flex: none; padding: 5px 12px; font-size: 12px; }
+.set-hint {
+  margin: 7px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--fg-mute);
+}
+.set-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+  padding: 12px 0;
+}
+.set-grid label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--fg-dim);
+}
+.set-grid input[type="number"] {
+  width: 74px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 13px;
+}
+.set-grid input[type="color"] {
+  width: 38px;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  cursor: pointer;
+}
+.set-grid input[type="range"] { flex: 1; min-width: 70px; accent-color: var(--brand); }
+.set-val { min-width: 26px; color: var(--fg-mute); font-variant-numeric: tabular-nums; }
+.set-ops { justify-content: flex-end; margin-top: 6px; }
+.set-ops .btn { padding: 7px 14px; font-size: 13px; }
+
 /* ---------- 主视图 ---------- */
 .view {
   flex: 1;
@@ -577,6 +670,27 @@ body {
   object-fit: contain;
   outline: none;
 }
+
+/* 外置字幕：覆盖在 video 上，不拦截原生控件点击 */
+.subtitle-overlay {
+  position: absolute;
+  left: 50%;
+  z-index: 2;
+  width: min(86%, 42em);
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, .45);
+  color: #fff;
+  font-size: 24px;
+  line-height: 1.4;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .95);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.subtitle-overlay[hidden] { display: none; }
 
 /* 片源不兼容提示：覆盖在视频画面上（视频本身会黑屏，留着只作背景）。
    文案可能较长，用可滚动容器兜住，避免小屏上按钮被挤出可视区。 */
@@ -1292,3 +1406,10 @@ body {
 .share-msg { min-height: 18px; margin: 8px 0 0; font-size: 13px; }
 .share-ops { justify-content: flex-end; flex-wrap: wrap; }
 #shareGo:disabled { opacity: .55; cursor: default; }
+
+/* 设置弹层在窄屏下改单列，避免颜色/滑块挤成一行 */
+@media (max-width: 480px) {
+  .set-grid { grid-template-columns: 1fr; }
+  .set-ops { flex-wrap: wrap; }
+  .subtitle-overlay { font-size: 20px; }
+}

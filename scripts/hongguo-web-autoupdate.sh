@@ -50,6 +50,10 @@ FORK_FILES=(
     "scripts/hongguo-web-autoupdate.service"
     "scripts/hongguo-web-autoupdate.timer"
     "web/hongguo.ico"
+    # 播放器全局设置落在三份上游前端文件里，禁止上游更新覆盖
+    "web/index.html"
+    "web/styles.css"
+    "web/app.js"
 )
 
 CHECK_ONLY=0

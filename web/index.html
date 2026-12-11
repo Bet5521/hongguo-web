@@ -43,6 +43,7 @@
     <button id="dlBtn" class="icon-btn" title="下载进度">
       <span aria-hidden="true">⤓</span><span id="dlBadge" class="icon-badge" hidden>0</span>
     </button>
+    <button id="settingsBtn" class="icon-btn" title="播放器设置">⚙</button>
     <button id="themeBtn" class="icon-btn" title="切换主题">◐</button>
     <button id="keyBtn" class="icon-btn" title="链路密钥">🔑</button>
   </div>
@@ -99,6 +100,8 @@
     <!-- 固定比例容器：视频加载前后尺寸保持一致，避免弹层高度跳动 -->
     <div class="video-box">
       <video id="video" controls playsinline preload="metadata"></video>
+      <!-- 外置字幕层：由「播放器设置」里加载的 SRT / VTT 驱动，不拦截 video 控件 -->
+      <div id="subtitleOverlay" class="subtitle-overlay" hidden></div>
       <!-- 片源不兼容层：本集只有 ByteVC2（H.266/VVC）时覆盖在播放器上，
            说明浏览器为何播不了，并直接把本集下载到本地 -->
       <div id="pUnsupported" class="unsupported" hidden>
@@ -248,6 +251,85 @@
     <div class="row share-ops">
       <button id="sharePaste" class="btn" type="button">从剪贴板粘贴</button>
       <button id="shareGo" class="btn primary" type="button">解析并播放</button>
+    </div>
+  </div>
+</div>
+
+<!-- 播放器全局设置：偏好保存在本机 localStorage，对所有剧集生效 -->
+<div id="settingsModal" class="modal" hidden>
+  <div class="modal-card narrow">
+    <div class="modal-head">
+      <div>
+        <h3>播放器设置</h3>
+        <p class="muted">全局生效并保存在本机浏览器。清晰度在下次播放 / 换集时生效；倍速与字幕立即生效。</p>
+      </div>
+      <button id="settingsClose" class="icon-btn" title="关闭">✕</button>
+    </div>
+
+    <div class="set-group">
+      <label class="set-label" for="setQuality">默认清晰度</label>
+      <select id="setQuality" class="set-control">
+        <option value="">自动（H.264 优先，推荐）</option>
+        <option value="best">最高清晰度</option>
+        <option value="1080p">1080p</option>
+        <option value="720p">720p</option>
+        <option value="540p">540p</option>
+        <option value="480p">480p</option>
+        <option value="360p">360p</option>
+      </select>
+      <p class="set-hint">服务端按所选短边选流；若本集没有对应清晰度，可能无法播放，请改回自动重试。</p>
+    </div>
+
+    <div class="set-group">
+      <label class="set-label" for="setSpeed">播放速度</label>
+      <select id="setSpeed" class="set-control">
+        <option value="0.5">0.5×</option>
+        <option value="0.75">0.75×</option>
+        <option value="1">1×（正常）</option>
+        <option value="1.25">1.25×</option>
+        <option value="1.5">1.5×</option>
+        <option value="1.75">1.75×</option>
+        <option value="2">2×</option>
+        <option value="2.5">2.5×</option>
+        <option value="3">3×</option>
+      </select>
+      <p class="set-hint">作为每次开播的默认倍速；播放中也可以直接用浏览器原生控件临时调整。</p>
+    </div>
+
+    <div class="set-group">
+      <label class="set-check">
+        <input id="setSubOn" type="checkbox"> 启用字幕
+      </label>
+      <label class="set-label" for="setSubFile">外置字幕文件（SRT / VTT）</label>
+      <input id="setSubFile" class="set-file" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip">
+      <div class="set-file-row">
+        <span id="setSubName" class="muted">未加载字幕</span>
+        <button id="setSubClear" class="btn" type="button">清除</button>
+      </div>
+      <p class="set-hint">上游片源目前不提供独立字幕轨；这里加载的字幕只保存在本机，按时间轴叠加到画面上。</p>
+    </div>
+
+    <div class="set-grid">
+      <label>字号（px）
+        <input id="setSubSize" type="number" min="12" max="48" step="1">
+      </label>
+      <label>文字颜色
+        <input id="setSubColor" type="color">
+      </label>
+      <label>底边距（%）
+        <input id="setSubBottom" type="range" min="4" max="40" step="1">
+        <span id="setSubBottomVal" class="set-val"></span>
+      </label>
+      <label>背景透明度（%）
+        <input id="setSubBg" type="range" min="0" max="90" step="5">
+        <span id="setSubBgVal" class="set-val"></span>
+      </label>
+    </div>
+
+    <div class="row set-ops">
+      <button id="setReset" class="btn" type="button">恢复默认</button>
+      <button id="setReplay" class="btn" type="button" hidden>用新设置重播本集</button>
+      <button id="setDone" class="btn primary" type="button">完成</button>
     </div>
   </div>
 </div>
