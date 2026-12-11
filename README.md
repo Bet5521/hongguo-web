@@ -25,7 +25,7 @@
 > **自动更新默认追踪上游仓库 `sunnysky123/hongguo-web`**，业务代码跟随上游发版；
 > 本 fork 的启动器 / 更新器 / 图标等专属文件受保护，不会被上游更新覆盖。
 > `package.json` 的 `version` 保持与上游基线一致（`1.4.1`），
-> fork 自身改动版本记在 `forkVersion`（`1.4.4`）。详见「10.5 / 10.6」。
+> fork 自身改动版本记在 `forkVersion`（`1.4.5`）。详见「10.5 / 10.6 / 10.8」。
 
 ### 挑哪个包
 
@@ -615,6 +615,8 @@ hongguo-web/
 │   ├── open.bat               命令行入口：更新检查 + 启动，无托盘
 │   ├── hongguo-web-autoupdate.sh   Linux 自动更新脚本（systemd timer 调用）
 │   ├── hongguo-web*.service/.timer/.conf  Linux systemd 单元与配置模板
+│   ├── merge-upstream.sh      一键合并上游更新（保留播放器设置，失败自动回滚）
+│   ├── merge-upstream.bat     上述脚本的 Windows 双击入口
 │   ├── start.bat / start.sh   一键启动（原始方式）
 │   ├── stop.bat / stop.sh     停止服务
 │   └── pack.sh                打包 7 个平台发行版（内置 Node 运行时）
@@ -1024,8 +1026,8 @@ A：不用填。收到 401 时前端会自动换新密钥并重新加载，卡�
 
 ## 十、本次改动：自动更新与 Windows 启动器
 
-> fork 版本 `1.4.4`（上游基线 `1.4.1`）。后端业务代码跟随上游，
-> 改动集中在**启动体验、更新机制、播放器全局设置、部署自动化与文档**；
+> fork 版本 `1.4.5`（上游基线 `1.4.1`）。后端业务代码跟随上游，
+> 改动集中在**启动体验、更新机制、播放器全局设置、上游一键合并、部署自动化与文档**；
 > 自动更新以**上游仓库**为源，fork 专属文件受保护。
 
 ### 10.1 改动清单
@@ -1036,7 +1038,8 @@ A：不用填。收到 401 时前端会自动换新密钥并重新加载，卡�
 | Windows 更新 | `scripts/hongguo-update.ps1`、`scripts/hongguo-update.bat`、`scripts/open.bat` | 增量更新引擎与命令行入口；“先下载、后停服、秒切换、失败回滚” |
 | Linux 自动更新 | `scripts/hongguo-web-autoupdate.sh` + 三个 systemd 单元 + 配置模板 | 每 4 小时检查 GitHub 新版本，自检通过后停服切换，失败自动回滚 |
 | 播放器设置 | `web/index.html`、`web/styles.css`、`web/app.js` | 顶栏「⚙」打开全局设置：默认清晰度、播放倍速、SRT/VTT 外置字幕与字幕外观 |
-| 文档 / 版本 | `README.md`、`package.json`、`.gitattributes`、`.gitignore` | 说明新机制与上游追踪；`version=1.4.1`（上游基线）、`forkVersion=1.4.4`；明确换行与备份目录不入库 |
+| 上游一键合并 | `scripts/merge-upstream.sh`、`scripts/merge-upstream.bat` | 一条命令合入上游更新，保留播放器设置与 fork 专属文件，校验失败自动回滚 |
+| 文档 / 版本 | `README.md`、`package.json`、`.gitattributes`、`.gitignore` | 说明新机制与上游追踪；`version=1.4.1`（上游基线）、`forkVersion=1.4.5`；明确换行与备份目录不入库 |
 
 ### 10.2 Windows 启动器（桌面快捷方式「红果网页版」）
 
@@ -1117,10 +1120,10 @@ powershell -ExecutionPolicy Bypass -File scripts\hongguo-update.ps1 -NoStart -Be
 `.pack-cache\`、`server\config\apikeys.json`；默认保护
 `server\config\config.json`。此外，**本 fork 专属文件一律跳过上游更新**：
 `.gitattributes`、`.gitignore`、`scripts\launcher.ps1`、
-`scripts\hongguo-update.ps1/.bat`、`scripts\open.bat`、
+`scripts\hongguo-update.ps1/.bat`、`scripts\open.bat`、`scripts\merge-upstream.*`、
 `scripts\hongguo-web-autoupdate.*`、`scripts\hongguo-web.service`、
 `web\hongguo.ico`，以及播放器设置所在的 `web\index.html`、`web\styles.css`、
-`web\app.js`（这三份文件与上游同名，保护后上游前端改动需按 10.7 手动合并）。
+`web\app.js`（这三份文件与上游同名，需要合入上游前端改动时用 10.8 的一键脚本）。
 
 ### 10.4 Linux / ARM 设备自动更新
 
@@ -1166,9 +1169,10 @@ sudo systemctl list-timers hongguo-web-autoupdate.timer       # 看下次触发�
 - **保留设备本地状态**：`server/config/`（含 `config.json`、`apikeys.json`、
   device_id）、`server/stream-cache/`、`download/`、`logs/`、`node/` 都不覆盖；
 - **保留 fork 专属文件**：`.gitattributes`、`.gitignore`、`scripts/launcher.ps1`、
-  `scripts/hongguo-update.*`、`scripts/open.bat`、`scripts/hongguo-web-autoupdate.*`、
-  `scripts/hongguo-web.service`、`web/hongguo.ico`，以及 `web/index.html`、
-  `web/styles.css`、`web/app.js`（播放器设置补丁）每次切换后都会从备份恢复；
+  `scripts/hongguo-update.*`、`scripts/open.bat`、`scripts/merge-upstream.*`、
+  `scripts/hongguo-web-autoupdate.*`、`scripts/hongguo-web.service`、`web/hongguo.ico`，
+  以及 `web/index.html`、`web/styles.css`、`web/app.js`（播放器设置补丁）
+  每次切换后都会从备份恢复；
   上游同名文件不会覆盖本 fork 的启动器、更新器与播放器设置；
 - 备份落在 `/opt/hongguo-web/backup/update-<时间>`，默认保留最近 5 份；
 - 依赖 `curl`、`jq`、`tar`、`flock`、`systemctl`；日志走 journald，
@@ -1178,14 +1182,15 @@ sudo systemctl list-timers hongguo-web-autoupdate.timer       # 看下次触发�
 
 - **默认上游**：`sunnysky123/hongguo-web`，业务代码跟随上游 tag 更新；
 - **版本解耦**：`package.json` 的 `version` 保持上游基线 **`1.4.1`**，专供自动更新
-  比较；`forkVersion` = **`1.4.4`** 只记录本 fork 的启动器 / 自动更新 /
-  播放器设置改动，**不参与版本比较**。这样上游将来发 `v1.4.2` 时仍能被识别，
-  不会和 fork 版本号撞车；
+  比较；`forkVersion` = **`1.4.5`** 只记录本 fork 的启动器 / 自动更新 /
+  播放器设置 / 一键合并改动，**不参与版本比较**。这样上游将来发 `v1.4.2` 时仍能
+  被识别，不会和 fork 版本号撞车；
 - **当前状态**：上游最新 tag 为 `v1.4.1`（2026-12-11 核对），与本地 `version`
   相同，自动更新暂时不会替换业务文件；上游发布更高 tag 后会自动拉取；
 - **本仓库 tag**：`v1.4.0`（基线）、`v1.4.1`（启动器 / 更新器）、`v1.4.2`
   （切换为上游追踪 + fork 保护）、`v1.4.3`（播放器全局设置）、`v1.4.4`
-  （合入上游 v1.4.1 签名清理）。这些 tag 仅用于本 fork 留痕，自动更新不读取；
+  （合入上游 v1.4.1 签名清理）、`v1.4.5`（上游一键合并脚本）。这些 tag 仅用于
+  本 fork 留痕，自动更新不读取；
 - Windows 用 `-Repo owner/repo` 覆盖源；Linux 在
   `/etc/hongguo-web-autoupdate.conf` 里改 `REPO`。切换前必须做「10.6」检查；
 - 自检基准：`node server/src/main.js --selftest` → **225/225 全部通过**。
@@ -1306,22 +1311,76 @@ raw 不可达、源码里没有 `server/src/main.js`、`package.json` 的 `versi
 
 **与上游更新的关系（重要）**：设置功能直接改在三份上游前端文件
 `web/index.html`、`web/styles.css`、`web/app.js` 中。为保证不被上游发版覆盖，
-这三份文件已加入 fork 保护清单（见 10.3 / 10.4）。代价是：**上游后续对前端的
-改动不会自动同步到这三份文件**；后端 `server/` 仍自动跟随上游。上游若发布
-前端修复，需要手动合并：
+这三份文件已加入 fork 保护清单（见 10.3 / 10.4）。**需要把上游新改动合进来时，
+用「10.8 一键合并上游」的脚本**，它能自动保留播放器设置、合入上游业务改动，
+并在校验失败时回滚，不要手动覆盖这三份文件。
+
+---
+
+### 10.8 一键合并上游（保留播放器设置）
+
+当上游 `sunnysky123/hongguo-web` 发布新版本后，用一条命令把更新合进本 fork，
+同时**完整保留**播放器全局设置（清晰度 / 倍速 / 字幕）、Windows 启动器、
+自动更新脚本等 fork 专属内容。
+
+**运行方式**
+
+| 平台 | 操作 |
+|---|---|
+| Windows | 双击 `scripts\merge-upstream.bat`（需已安装 Git for Windows，确保 `bash` 在 PATH） |
+| Windows / Linux / macOS | 在仓库根目录执行 `bash scripts/merge-upstream.sh` |
+
+**常用参数**
 
 ```bash
-# 首次添加上游 remote
-git remote add upstream https://github.com/sunnysky123/hongguo-web.git
-git fetch upstream --tags
-
-# 查看上游在这三份文件上的改动
-git diff HEAD upstream/main -- web/index.html web/styles.css web/app.js
-
-# 逐项把需要的改动合入本 fork，再提交
-node --check web/app.js
-node server/src/main.js --selftest
+bash scripts/merge-upstream.sh              # 合并，校验通过后生成合并提交（不 push）
+bash scripts/merge-upstream.sh --check      # 只看上游有什么更新，不改任何文件
+bash scripts/merge-upstream.sh --push       # 合并 + 校验通过后直接 push 到 origin
+bash scripts/merge-upstream.sh --ref v1.4.2 # 指定上游分支 / tag
+bash scripts/merge-upstream.sh -h           # 帮助
 ```
+
+**工作流程**
+
+1. **前置检查**：必须在干净的工作区、非 detached HEAD；浅克隆会自动补全历史。
+2. **拉取上游**：自动添加 / 复用 `upstream` remote，`git fetch` 上游分支与 tags。
+   如果上游改动已全部包含在当前分支，直接退出，不做任何改动。
+3. **三方合并**：`git merge -X ours`，上游的业务改动（如 `server/`、新增文件）
+   正常合入；遇到与本 fork 相同位置的冲突时保留 fork 版本。
+4. **强制保护**：
+   - fork 专属文件（启动器、更新器、图标、`.gitattributes` / `.gitignore` 等）
+     一律恢复合并前版本，上游同名文件不会覆盖；
+   - 检查播放器设置的 11 个关键标记（如 `settingsBtn`、`subtitleOverlay`、
+     `hg_player_pref`、`parseSubtitles`），任一缺失就恢复对应前端文件的 fork 版本。
+5. **多层校验**：`node --check web/app.js`、后端自检（`--selftest`）、
+   `bash -n` 更新脚本语法、再次逐项核对播放器设置标记。
+6. **提交或回滚**：全部通过才生成合并提交；任一项失败则 `git reset --hard`
+   自动回滚到合并前状态，工作区保持干净、不留半合并残局。
+
+**环境变量**
+
+| 变量 | 作用 | 默认值 |
+|---|---|---|
+| `UPSTREAM_REPO` | 上游仓库 `owner/repo` | `sunnysky123/hongguo-web` |
+| `UPSTREAM_BRANCH` | 上游分支 / tag | `main` |
+| `UPSTREAM_URL` | 上游 fetch 地址（覆盖默认拼接） | `https://github.com/<repo>.git` |
+| `NODE_BIN` | 自检用的 Node 可执行文件 | 自动探测 `node/` 目录或 PATH |
+
+**合并后**
+
+默认不 push，确认无误后手动执行：
+
+```bash
+git log -1                        # 查看合并提交
+git diff HEAD^1 HEAD --stat       # 核对本次合入了什么
+# 视情况递增 package.json 的 forkVersion 并打新 tag，然后：
+git push origin main
+```
+
+> 该脚本已在隔离副本中验证三种场景：正常合并（上游 server 改动 + 新文件 +
+> app.js 同区域改动均正确合入，播放器设置完整）、校验失败自动回滚、同区域冲突
+> 保留设置。自动更新器（10.3 / 10.4）仍会跳过 fork 保护文件，与本脚本的保护
+> 清单保持一致。
 
 ---
 

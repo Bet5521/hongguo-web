@@ -44,6 +44,8 @@ FORK_FILES=(
     "scripts/hongguo-update.ps1"
     "scripts/hongguo-update.bat"
     "scripts/open.bat"
+    "scripts/merge-upstream.sh"
+    "scripts/merge-upstream.bat"
     "scripts/hongguo-web-autoupdate.sh"
     "scripts/hongguo-web-autoupdate.conf"
     "scripts/hongguo-web.service"

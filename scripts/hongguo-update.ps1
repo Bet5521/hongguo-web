@@ -231,6 +231,7 @@ $skipPatterns = @(
     '^scripts[/\\]launcher\.ps1$',
     '^scripts[/\\]hongguo-update\.(ps1|bat)$',
     '^scripts[/\\]open\.bat$',
+    '^scripts[/\\]merge-upstream\.(sh|bat)$',
     '^scripts[/\\]hongguo-web-autoupdate',
     '^scripts[/\\]hongguo-web\.service$',
     '^web[/\\]hongguo\.ico$',
