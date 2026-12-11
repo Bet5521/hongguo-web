@@ -4,7 +4,7 @@
 #
 # 目标：
 #   1. 业务代码（server/、package.json 等）跟随上游自动更新
-#   2. 本 fork 的播放器全局设置（清晰度 / 倍速 / 字幕 / 字幕外观）绝不被覆盖
+#   2. 本 fork 的播放器全局设置（清晰度 / 倍速）绝不被覆盖
 #   3. 任一校验失败即自动回滚到合并前状态，不留半合并残局
 #
 # 用法：
@@ -110,9 +110,9 @@ FORK_ONLY_FILES=(
 # 任一缺失即认定该文件被上游覆盖，恢复 fork 版本
 # 格式：文件|标记1|标记2|...
 PROTECT_MARKERS=(
-  'web/index.html|id="settingsBtn"|id="subtitleOverlay"|id="settingsModal"|id="setQuality"|id="setSpeed"'
-  'web/styles.css|.set-group {|.subtitle-overlay {'
-  'web/app.js|hg_player_pref|function parseSubtitles|settingsBtn'"'"').addEventListener|function loadSubtitleData'
+  'web/index.html|id="settingsBtn"|id="settingsModal"|id="setQuality"|id="setSpeed"'
+  'web/styles.css|.set-group {|.set-control {'
+  'web/app.js|hg_player_pref|function streamQualityParam|function applyVideoPrefs|settingsBtn'"'"').addEventListener'
   'scripts/launcher.ps1|function Get-PlayUrl|function Open-PlayUrl|Add_DoubleClick({ Open-PlayUrl })|打开地址'
 )
 
@@ -280,7 +280,7 @@ for rule in "${PROTECT_MARKERS[@]}"; do
   done
 done
 if (( MARKERS_OK )); then
-  ok "播放器全局设置（清晰度 / 倍速 / 字幕）标记完整"
+  ok "播放器全局设置（清晰度 / 倍速）标记完整"
 fi
 
 # ----------------------------- 步骤 6：提交或回滚 ----------------------------

@@ -25,7 +25,7 @@
 > **自动更新默认追踪上游仓库 `sunnysky123/hongguo-web`**，业务代码跟随上游发版；
 > 本 fork 的启动器 / 更新器 / 图标等专属文件受保护，不会被上游更新覆盖。
 > `package.json` 的 `version` 保持与上游基线一致（`1.4.1`），
-> fork 自身改动版本记在 `forkVersion`（`1.4.6`）。详见「10.5 / 10.6 / 10.8」。
+> fork 自身改动版本记在 `forkVersion`（`1.4.7`）。详见「10.5 / 10.6 / 10.8」。
 
 ### 挑哪个包
 
@@ -210,7 +210,7 @@ node -v          # 需 18+
 
 ### 播放器全局设置
 
-顶栏「⚙ 播放器设置」提供**全局默认清晰度、播放倍速和外置字幕**，
+顶栏「⚙ 播放器设置」提供**全局默认清晰度和播放倍速**，
 设置保存在本机 `localStorage`，对所有剧集生效；完整说明见
 「10.7 播放器全局设置」。
 
@@ -1026,7 +1026,7 @@ A：不用填。收到 401 时前端会自动换新密钥并重新加载，卡�
 
 ## 十、本次改动：自动更新与 Windows 启动器
 
-> fork 版本 `1.4.6`（上游基线 `1.4.1`）。后端业务代码跟随上游，
+> fork 版本 `1.4.7`（上游基线 `1.4.1`）。后端业务代码跟随上游，
 > 改动集中在**启动体验、托盘交互、更新机制、播放器全局设置、上游一键合并、部署自动化与文档**；
 > 自动更新以**上游仓库**为源，fork 专属文件受保护。
 
@@ -1037,9 +1037,9 @@ A：不用填。收到 401 时前端会自动换新密钥并重新加载，卡�
 | Windows 启动器 | `scripts/launcher.ps1`、`web/hongguo.ico` | 更新检查 → 启动服务 → 日志窗口自动收进托盘；**双击图标打开播放地址**，右键「打开地址 / 查看日志 / 检查更新 / 退出」 |
 | Windows 更新 | `scripts/hongguo-update.ps1`、`scripts/hongguo-update.bat`、`scripts/open.bat` | 增量更新引擎与命令行入口；“先下载、后停服、秒切换、失败回滚” |
 | Linux 自动更新 | `scripts/hongguo-web-autoupdate.sh` + 三个 systemd 单元 + 配置模板 | 每 4 小时检查 GitHub 新版本，自检通过后停服切换，失败自动回滚 |
-| 播放器设置 | `web/index.html`、`web/styles.css`、`web/app.js` | 顶栏「⚙」打开全局设置：默认清晰度、播放倍速、SRT/VTT 外置字幕与字幕外观 |
+| 播放器设置 | `web/index.html`、`web/styles.css`、`web/app.js` | 顶栏「⚙」打开全局设置：默认清晰度、播放倍速（v1.4.7 起已移除字幕设置） |
 | 上游一键合并 | `scripts/merge-upstream.sh`、`scripts/merge-upstream.bat` | 一条命令合入上游更新，保留播放器设置与 fork 专属文件，校验失败自动回滚 |
-| 文档 / 版本 | `README.md`、`package.json`、`.gitattributes`、`.gitignore` | 说明新机制与上游追踪；`version=1.4.1`（上游基线）、`forkVersion=1.4.6`；明确换行与备份目录不入库 |
+| 文档 / 版本 | `README.md`、`package.json`、`.gitattributes`、`.gitignore` | 说明新机制与上游追踪；`version=1.4.1`（上游基线）、`forkVersion=1.4.7`；明确换行与备份目录不入库 |
 
 ### 10.2 Windows 启动器（桌面快捷方式「红果网页版」）
 
@@ -1194,7 +1194,7 @@ sudo systemctl list-timers hongguo-web-autoupdate.timer       # 看下次触发�
 
 - **默认上游**：`sunnysky123/hongguo-web`，业务代码跟随上游 tag 更新；
 - **版本解耦**：`package.json` 的 `version` 保持上游基线 **`1.4.1`**，专供自动更新
-  比较；`forkVersion` = **`1.4.6`** 只记录本 fork 的启动器 / 自动更新 /
+  比较；`forkVersion` = **`1.4.7`** 只记录本 fork 的启动器 / 自动更新 /
   播放器设置 / 一键合并 / 托盘交互改动，**不参与版本比较**。这样上游将来发 `v1.4.2` 时仍能
   被识别，不会和 fork 版本号撞车；
 - **当前状态**：上游最新 tag 为 `v1.4.1`（2026-12-11 核对），与本地 `version`
@@ -1202,8 +1202,8 @@ sudo systemctl list-timers hongguo-web-autoupdate.timer       # 看下次触发�
 - **本仓库 tag**：`v1.4.0`（基线）、`v1.4.1`（启动器 / 更新器）、`v1.4.2`
   （切换为上游追踪 + fork 保护）、`v1.4.3`（播放器全局设置）、`v1.4.4`
   （合入上游 v1.4.1 签名清理）、`v1.4.5`（上游一键合并脚本）、
-  `v1.4.6`（托盘双击开地址 / 右键四菜单）。这些 tag 仅用于
-  本 fork 留痕，自动更新不读取；
+  `v1.4.6`（托盘双击开地址 / 右键四菜单）、`v1.4.7`（移除字幕设置，
+  仅保留清晰度 / 倍速）。这些 tag 仅用于本 fork 留痕，自动更新不读取；
 - Windows 用 `-Repo owner/repo` 覆盖源；Linux 在
   `/etc/hongguo-web-autoupdate.conf` 里改 `REPO`。切换前必须做「10.6」检查；
 - 自检基准：`node server/src/main.js --selftest` → **225/225 全部通过**。
@@ -1294,12 +1294,9 @@ raw 不可达、源码里没有 `server/src/main.js`、`package.json` 的 `versi
 |---|---|---|---|
 | 默认清晰度 | 自动（H.264 优先）/ 最高 / 1080p / 720p / 540p / 480p / 360p | 自动 | 下次开播或换集；也可点「用新设置重播本集」 |
 | 播放速度 | 0.5× ~ 3×（0.25× 步进，含 1×） | 1× | 立即；新片源加载后会重新套用 |
-| 启用字幕 | 开 / 关 | 关 | 立即 |
-| 外置字幕文件 | SRT / VTT，单文件 ≤ 1 MB，UTF-8 | 无 | 加载后立即按时间轴显示 |
-| 字幕字号 | 12 ~ 48 px | 24 px | 立即 |
-| 字幕颜色 | 任意颜色 | 白色 | 立即 |
-| 背景透明度 | 0% ~ 90% | 45% | 立即 |
-| 底边距 | 4% ~ 40% | 8% | 立即 |
+
+> v1.4.7 起已移除字幕设置（外置字幕、字号、颜色、背景、底边距）。
+> 旧版本保存在 `hg_player_pref` 里的字幕字段会被自动忽略，无需手动清理。
 
 清晰度参数会同时传给 `/stream` 与 `/prewarm`：
 
@@ -1307,15 +1304,6 @@ raw 不可达、源码里没有 `server/src/main.js`、`package.json` 的 `versi
 - **最高**：传 `quality=best`；
 - **具体数值**：传 `quality=1080p` 等，服务端按短边 ≥ 该值选流。
   本集若没有满足条件的片源会播放失败，改回自动即可恢复。
-
-字幕说明：
-
-- 上游片源目前**没有独立字幕轨**，这里加载的是**本地外置字幕文件**，
-  按 `currentTime` 渲染成画面上的文本覆盖层，不是开启片源内嵌字幕；
-- 支持 SRT / VTT 的时间轴（含 `00:00:01,000 --> ...` 与 `00:00:01.000 --> ...`），
-  仅渲染文字，剥离 `<i>` / `<c>` 等标签；图片字幕、ASS 特效不支持；
-- 字幕原文只存在本机 `localStorage`；文件过大（>1 MB）会被拒绝，
-  避免把浏览器存储写满；非 UTF-8 编码（如 GBK）可能乱码，请先转码。
 
 弹层底部两个按钮：
 
@@ -1333,7 +1321,7 @@ raw 不可达、源码里没有 `server/src/main.js`、`package.json` 的 `versi
 ### 10.8 一键合并上游（保留播放器设置）
 
 当上游 `sunnysky123/hongguo-web` 发布新版本后，用一条命令把更新合进本 fork，
-同时**完整保留**播放器全局设置（清晰度 / 倍速 / 字幕）、Windows 启动器、
+同时**完整保留**播放器全局设置（清晰度 / 倍速）、Windows 启动器、
 自动更新脚本等 fork 专属内容。
 
 **运行方式**
@@ -1363,8 +1351,8 @@ bash scripts/merge-upstream.sh -h           # 帮助
 4. **强制保护**：
    - fork 专属文件（启动器、更新器、图标、`.gitattributes` / `.gitignore` 等）
      一律恢复合并前版本，上游同名文件不会覆盖；
-   - 检查 15 个关键标记：播放器设置 11 个（如 `settingsBtn`、
-     `subtitleOverlay`、`hg_player_pref`、`parseSubtitles`）+ 托盘交互 4 个
+   - 检查 14 个关键标记：播放器设置 10 个（如 `settingsBtn`、
+     `setQuality`、`streamQualityParam`、`applyVideoPrefs`）+ 托盘交互 4 个
      （`Get-PlayUrl`、`Open-PlayUrl`、`Add_DoubleClick({ Open-PlayUrl })`、
      `打开地址`），任一缺失就恢复对应文件的 fork 版本。
 5. **多层校验**：`node --check web/app.js`、后端自检（`--selftest`）、
