@@ -25,7 +25,7 @@
 > **自动更新默认追踪上游仓库 `sunnysky123/hongguo-web`**，业务代码跟随上游发版；
 > 本 fork 的启动器 / 更新器 / 图标等专属文件受保护，不会被上游更新覆盖。
 > `package.json` 的 `version` 保持与上游基线一致（`1.4.1`），
-> fork 自身改动版本记在 `forkVersion`（`1.4.5`）。详见「10.5 / 10.6 / 10.8」。
+> fork 自身改动版本记在 `forkVersion`（`1.4.6`）。详见「10.5 / 10.6 / 10.8」。
 
 ### 挑哪个包
 
@@ -107,7 +107,7 @@ cd hongguo-web
 
 | 平台 | 启动 | 停止 |
 |---|---|---|
-| **Windows（推荐）** | 双击桌面快捷方式「红果网页版」，或运行 `scripts\launcher.ps1` | 托盘菜单 →「退出应用」 |
+| **Windows（推荐）** | 双击桌面快捷方式「红果网页版」，或运行 `scripts\launcher.ps1` | 托盘菜单 →「退出」 |
 | Windows（原始方式） | 双击 `scripts\start.bat` | 双击 `scripts\stop.bat` |
 | Linux / macOS | `bash scripts/start.sh` | `bash scripts/stop.sh` |
 
@@ -609,7 +609,7 @@ hongguo-web/
 ├── README.md                  ← 本文件：快速上手 + 完整说明
 ├── package.json               Node 项目描述（npm start / npm run selftest）
 ├── scripts/
-│   ├── launcher.ps1           Windows 启动器：更新 → 启动 → 托盘（推荐入口）
+│   ├── launcher.ps1           Windows 启动器：更新 → 启动 → 托盘；双击图标打开播放页（推荐入口）
 │   ├── hongguo-update.ps1     Windows 增量更新引擎（先下载、后停服、秒切换、失败回滚）
 │   ├── hongguo-update.bat     更新引擎的双击入口
 │   ├── open.bat               命令行入口：更新检查 + 启动，无托盘
@@ -1026,20 +1026,20 @@ A：不用填。收到 401 时前端会自动换新密钥并重新加载，卡�
 
 ## 十、本次改动：自动更新与 Windows 启动器
 
-> fork 版本 `1.4.5`（上游基线 `1.4.1`）。后端业务代码跟随上游，
-> 改动集中在**启动体验、更新机制、播放器全局设置、上游一键合并、部署自动化与文档**；
+> fork 版本 `1.4.6`（上游基线 `1.4.1`）。后端业务代码跟随上游，
+> 改动集中在**启动体验、托盘交互、更新机制、播放器全局设置、上游一键合并、部署自动化与文档**；
 > 自动更新以**上游仓库**为源，fork 专属文件受保护。
 
 ### 10.1 改动清单
 
 | 类别 | 新增 / 修改 | 作用 |
 |---|---|---|
-| Windows 启动器 | `scripts/launcher.ps1`、`web/hongguo.ico` | 更新检查 → 启动服务 → 日志窗口自动收进托盘；托盘可唤回日志、检查更新、退出 |
+| Windows 启动器 | `scripts/launcher.ps1`、`web/hongguo.ico` | 更新检查 → 启动服务 → 日志窗口自动收进托盘；**双击图标打开播放地址**，右键「打开地址 / 查看日志 / 检查更新 / 退出」 |
 | Windows 更新 | `scripts/hongguo-update.ps1`、`scripts/hongguo-update.bat`、`scripts/open.bat` | 增量更新引擎与命令行入口；“先下载、后停服、秒切换、失败回滚” |
 | Linux 自动更新 | `scripts/hongguo-web-autoupdate.sh` + 三个 systemd 单元 + 配置模板 | 每 4 小时检查 GitHub 新版本，自检通过后停服切换，失败自动回滚 |
 | 播放器设置 | `web/index.html`、`web/styles.css`、`web/app.js` | 顶栏「⚙」打开全局设置：默认清晰度、播放倍速、SRT/VTT 外置字幕与字幕外观 |
 | 上游一键合并 | `scripts/merge-upstream.sh`、`scripts/merge-upstream.bat` | 一条命令合入上游更新，保留播放器设置与 fork 专属文件，校验失败自动回滚 |
-| 文档 / 版本 | `README.md`、`package.json`、`.gitattributes`、`.gitignore` | 说明新机制与上游追踪；`version=1.4.1`（上游基线）、`forkVersion=1.4.5`；明确换行与备份目录不入库 |
+| 文档 / 版本 | `README.md`、`package.json`、`.gitattributes`、`.gitignore` | 说明新机制与上游追踪；`version=1.4.1`（上游基线）、`forkVersion=1.4.6`；明确换行与备份目录不入库 |
 
 ### 10.2 Windows 启动器（桌面快捷方式「红果网页版」）
 
@@ -1059,8 +1059,15 @@ A：不用填。收到 401 时前端会自动换新密钥并重新加载，卡�
 3. 清理遗留实例，启动 Node 服务，实时捕获 stdout / stderr 到窗口和
    `logs\launcher.log`（显式 UTF-8，解决中文乱码）；
 4. 轮询服务端口就绪后自动隐藏日志窗口，常驻系统托盘；
-5. 托盘菜单：**打开命令行查看日志** / **检查更新** / **退出应用**，
-   双击托盘图标等同于打开日志。
+5. **双击托盘图标** → 用默认浏览器打开播放地址；
+   **右键菜单** → **打开地址** / **查看日志** / **检查更新** / **退出**
+   （四项之间有一条分隔线）。
+
+播放地址由 `server/config/config.json` 的 `api.port` 与 `api.host` 拼出：
+端口默认 `8000`；`api.host` 为 `0.0.0.0` / `::` 等通配监听地址时浏览器无法
+直接访问，启动器会自动回落 `127.0.0.1`；IPv6 字面地址会补上方括号
+（如 `http://[::1]:8000/`）。因此局域网部署把 `host` 改成 `0.0.0.0` 后，
+双击打开的仍是本机可访问的地址。
 
 已处理的细节：
 
@@ -1069,13 +1076,18 @@ A：不用填。收到 401 时前端会自动换新密钥并重新加载，卡�
   `ConsoleWindowClass` 宿主窗口，90 秒内持续兜底，任务栏不再残留；
 - 点击日志窗口的 `X` 只隐藏窗口，不退出应用；
 - 服务意外退出时不再把窗口弹回任务栏，改为托盘气泡提示并写日志；
-- 更新检查失败（网络不可达等）只记录警告，不阻塞启动。
+- 更新检查失败（网络不可达等）只记录警告，不阻塞启动；
+- 服务未就绪时双击仍会打开浏览器，并额外弹气泡提示可点「查看日志」排查；
+  打开浏览器失败会写 `logs\launcher.log` 并弹错误气泡。
 
 自检：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\launcher.ps1 -SelfTest
 ```
+
+自检不启动服务、不打开浏览器，只验证图标、日志窗口与播放地址，
+输出形如 `SELFTEST OK URL=http://127.0.0.1:8000/`，可用于核对端口配置。
 
 ### 10.3 Windows 增量更新引擎
 
@@ -1182,14 +1194,15 @@ sudo systemctl list-timers hongguo-web-autoupdate.timer       # 看下次触发�
 
 - **默认上游**：`sunnysky123/hongguo-web`，业务代码跟随上游 tag 更新；
 - **版本解耦**：`package.json` 的 `version` 保持上游基线 **`1.4.1`**，专供自动更新
-  比较；`forkVersion` = **`1.4.5`** 只记录本 fork 的启动器 / 自动更新 /
-  播放器设置 / 一键合并改动，**不参与版本比较**。这样上游将来发 `v1.4.2` 时仍能
+  比较；`forkVersion` = **`1.4.6`** 只记录本 fork 的启动器 / 自动更新 /
+  播放器设置 / 一键合并 / 托盘交互改动，**不参与版本比较**。这样上游将来发 `v1.4.2` 时仍能
   被识别，不会和 fork 版本号撞车；
 - **当前状态**：上游最新 tag 为 `v1.4.1`（2026-12-11 核对），与本地 `version`
   相同，自动更新暂时不会替换业务文件；上游发布更高 tag 后会自动拉取；
 - **本仓库 tag**：`v1.4.0`（基线）、`v1.4.1`（启动器 / 更新器）、`v1.4.2`
   （切换为上游追踪 + fork 保护）、`v1.4.3`（播放器全局设置）、`v1.4.4`
-  （合入上游 v1.4.1 签名清理）、`v1.4.5`（上游一键合并脚本）。这些 tag 仅用于
+  （合入上游 v1.4.1 签名清理）、`v1.4.5`（上游一键合并脚本）、
+  `v1.4.6`（托盘双击开地址 / 右键四菜单）。这些 tag 仅用于
   本 fork 留痕，自动更新不读取；
 - Windows 用 `-Repo owner/repo` 覆盖源；Linux 在
   `/etc/hongguo-web-autoupdate.conf` 里改 `REPO`。切换前必须做「10.6」检查；
@@ -1350,10 +1363,12 @@ bash scripts/merge-upstream.sh -h           # 帮助
 4. **强制保护**：
    - fork 专属文件（启动器、更新器、图标、`.gitattributes` / `.gitignore` 等）
      一律恢复合并前版本，上游同名文件不会覆盖；
-   - 检查播放器设置的 11 个关键标记（如 `settingsBtn`、`subtitleOverlay`、
-     `hg_player_pref`、`parseSubtitles`），任一缺失就恢复对应前端文件的 fork 版本。
+   - 检查 15 个关键标记：播放器设置 11 个（如 `settingsBtn`、
+     `subtitleOverlay`、`hg_player_pref`、`parseSubtitles`）+ 托盘交互 4 个
+     （`Get-PlayUrl`、`Open-PlayUrl`、`Add_DoubleClick({ Open-PlayUrl })`、
+     `打开地址`），任一缺失就恢复对应文件的 fork 版本。
 5. **多层校验**：`node --check web/app.js`、后端自检（`--selftest`）、
-   `bash -n` 更新脚本语法、再次逐项核对播放器设置标记。
+   `bash -n` 更新脚本语法、再次逐项核对上述关键标记。
 6. **提交或回滚**：全部通过才生成合并提交；任一项失败则 `git reset --hard`
    自动回滚到合并前状态，工作区保持干净、不留半合并残局。
 

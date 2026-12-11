@@ -106,12 +106,14 @@ FORK_ONLY_FILES=(
   "web/hongguo.ico"
 )
 
-# 播放器设置的关键标记：任一缺失即认定该文件被上游覆盖，恢复 fork 版本
+# fork 专属功能的关键标记（播放器设置 + 托盘交互）：
+# 任一缺失即认定该文件被上游覆盖，恢复 fork 版本
 # 格式：文件|标记1|标记2|...
 PROTECT_MARKERS=(
   'web/index.html|id="settingsBtn"|id="subtitleOverlay"|id="settingsModal"|id="setQuality"|id="setSpeed"'
   'web/styles.css|.set-group {|.subtitle-overlay {'
   'web/app.js|hg_player_pref|function parseSubtitles|settingsBtn'"'"').addEventListener|function loadSubtitleData'
+  'scripts/launcher.ps1|function Get-PlayUrl|function Open-PlayUrl|Add_DoubleClick({ Open-PlayUrl })|打开地址'
 )
 
 # ----------------------------- 步骤 1：fetch --------------------------------

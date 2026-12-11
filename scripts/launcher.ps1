@@ -6,7 +6,8 @@
     2. 先调用 hongguo-update.ps1 -NoStart -BestEffort 完成更新
     3. 启动 Node 服务并捕获 stdout/stderr 到日志窗口和文件
     4. 服务就绪后自动隐藏日志窗口，常驻系统托盘
-    5. 托盘菜单：打开命令行查看日志 / 检查更新 / 退出应用
+    5. 双击托盘图标 → 用默认浏览器打开播放地址；右键菜单：
+       打开地址 / 查看日志 / 检查更新 / 退出
 
   设计要点（2026-12-01 重做）：
     不再分配/操控控制台窗口。Windows 11 的默认终端可能是 Windows Terminal，
@@ -87,11 +88,47 @@ $script:appProc = $null
 $script:appGoneReported = $false
 $script:startupOk = $false
 
+# 播放地址：托盘「双击 / 打开地址」使用。
+# - 端口取 api.port（默认 8000）；
+# - api.host 为 0.0.0.0 / :: 等通配监听地址时浏览器无法访问，回落 127.0.0.1；
+# - IPv6 字面地址补上方括号。
+# 注意：$host 是 PowerShell 只读自动变量，这里必须用别的名字。
+# 本函数不依赖其他自定义函数，SelfTest 阶段即可安全调用。
+function Get-PlayUrl {
+    $bindHost = '127.0.0.1'
+    $bindPort = 8000
+    try {
+        if (Test-Path -LiteralPath $ConfigPath) {
+            $text = [System.IO.File]::ReadAllText($ConfigPath, [System.Text.Encoding]::UTF8).TrimStart([char]0xFEFF)
+            $cfg = $text | ConvertFrom-Json
+            if ($cfg.PSObject.Properties.Name -contains 'api') {
+                if ($cfg.api.PSObject.Properties.Name -contains 'port') { $bindPort = [int]$cfg.api.port }
+                if ($cfg.api.PSObject.Properties.Name -contains 'host') {
+                    $h = [string]$cfg.api.host
+                    if (-not [string]::IsNullOrWhiteSpace($h)) {
+                        if ($h -eq '0.0.0.0' -or $h -eq '::' -or $h -eq '[::]' -or $h -eq '*') {
+                            $bindHost = '127.0.0.1'
+                        } else {
+                            $bindHost = $h
+                        }
+                    }
+                }
+            }
+        }
+    } catch {}
+    if ($bindHost -match ':' -and $bindHost -notmatch '^\[') {
+        $bindHost = '[' + $bindHost + ']'
+    }
+    return ('http://{0}:{1}/' -f $bindHost, $bindPort)
+}
+
 if ($SelfTest) {
     $ico = New-Object System.Drawing.Icon($IconPath)
-    $ok = ($null -ne $global:HG_LOGBOX) -and ($ico.Width -gt 0)
+    $url = Get-PlayUrl
+    $ok = ($null -ne $global:HG_LOGBOX) -and ($ico.Width -gt 0) -and
+          ($url -match '^http://') -and ($url -match ':\d+/$')
     $ico.Dispose()
-    Write-Host ('SELFTEST ' + $(if ($ok) { 'OK' } else { 'FAIL' }))
+    Write-Host ('SELFTEST ' + $(if ($ok) { 'OK' } else { 'FAIL' }) + ' URL=' + $url)
     if ($ok) { exit 0 } else { exit 1 }
 }
 
@@ -107,6 +144,30 @@ function Log([string]$msg, [string]$level = 'INFO') {
         }
     } catch {}
     try { Add-Content -LiteralPath $global:HG_LOG -Value $line -Encoding UTF8 } catch {}
+}
+
+# 双击托盘图标 / 右键「打开地址」→ 用系统默认浏览器打开播放页。
+function Open-PlayUrl {
+    $url = Get-PlayUrl
+    try {
+        Start-Process -FilePath $url
+        Log ('已打开播放地址：' + $url) 'OPEN'
+    } catch {
+        Log ('打开浏览器失败：' + $_.Exception.Message) 'ERROR'
+        try {
+            $icon.ShowBalloonTip(4000, '红果网页版',
+                ('打开浏览器失败：' + $_.Exception.Message),
+                [System.Windows.Forms.ToolTipIcon]::Error)
+        } catch {}
+        return
+    }
+    if (-not $script:startupOk) {
+        try {
+            $icon.ShowBalloonTip(4000, '红果网页版',
+                '服务尚未就绪，页面可能无法打开；可点「查看日志」排查。',
+                [System.Windows.Forms.ToolTipIcon]::Warning)
+        } catch {}
+    }
 }
 
 function Show-Console {
@@ -354,17 +415,22 @@ try {
     # ---- 托盘 ----
     $icon = New-Object System.Windows.Forms.NotifyIcon
     $icon.Icon = New-Object System.Drawing.Icon($IconPath)
-    $icon.Text = '红果网页版'
+    $icon.Text = '红果网页版（双击打开播放页）'
     $icon.Visible = $false
 
+    # 右键菜单：打开地址 / 查看日志 / 检查更新 / 退出
     $menu = New-Object System.Windows.Forms.ContextMenuStrip
-    $miLog = $menu.Items.Add('打开命令行查看日志')
+    $miOpen = $menu.Items.Add('打开地址')
+    $miLog = $menu.Items.Add('查看日志')
     $miCheck = $menu.Items.Add('检查更新')
-    $miExit = $menu.Items.Add('退出应用')
+    [void]$menu.Items.Add([System.Windows.Forms.ToolStripSeparator]::new())
+    $miExit = $menu.Items.Add('退出')
     $icon.ContextMenuStrip = $menu
 
+    # 左键双击托盘图标：直接打开浏览器播放地址
+    $icon.Add_DoubleClick({ Open-PlayUrl })
+    $miOpen.Add_Click({ Open-PlayUrl })
     $miLog.Add_Click({ Show-Console })
-    $icon.Add_DoubleClick({ Show-Console })
 
     $miCheck.Add_Click({
         Show-Console
@@ -402,10 +468,10 @@ try {
             $script:appGoneReported = $true
             $script:startupOk = $false
             # 不再弹回日志窗口打断用户；改用托盘气泡提示，日志写文件。
-            Log '服务进程已退出；可通过托盘「检查更新」重试，或「退出应用」关闭启动器。' 'WARN'
+            Log '服务进程已退出；可通过托盘「检查更新」重试，或「退出」关闭启动器。' 'WARN'
             try {
                 $icon.ShowBalloonTip(4000, '红果网页版',
-                    '服务已退出，可在托盘「检查更新」重试或「退出应用」。',
+                    '服务已退出，可在托盘「检查更新」重试或「退出」。',
                     [System.Windows.Forms.ToolTipIcon]::Warning)
             } catch {}
         }
@@ -414,7 +480,7 @@ try {
 
     $icon.Visible = $true
     if ($script:startupOk) {
-        Log '日志窗口即将收进系统托盘；点击托盘图标可查看日志。'
+        Log '日志窗口即将收进系统托盘；双击托盘图标可打开播放地址，右键菜单可查看日志 / 检查更新 / 退出。'
         Start-Sleep -Seconds 2
         Hide-Console
     } else {
